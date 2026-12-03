@@ -114,7 +114,7 @@ func TestRunOtherError(t *testing.T) {
 }
 
 func TestServerInfo(t *testing.T) {
-	f := &fakeRun{stdout: "3.7c\t1023379\t/tmp/tmux-1000/default\t1794735912\n"}
+	f := &fakeRun{stdout: "3.7c\t1023379\t1794735912\t/tmp/tmux-1000/default\n"}
 	c := newTestClient(t, Config{}, f)
 
 	info, err := c.ServerInfo()
@@ -136,9 +136,10 @@ func TestParseServerInfoMalformed(t *testing.T) {
 	for _, out := range []string{
 		"",
 		"3.7c\n",
-		"3.7c\tnotapid\t/tmp/s\t1\n",
-		"3.7c\t1\t/tmp/s\tnotatime\n",
-		"3.7c\t1\t/tmp/s\t1\textra\n",
+		"3.7c\tnotapid\t1\t/tmp/s\n",
+		"3.7c\t1\tnotatime\t/tmp/s\n",
+		"3.7c\t1\t\t/tmp/s\n",
+		"3.7c\t1\t1\t/tmp/s\n3.7c\t1\t1\t/tmp/s\n",
 	} {
 		if _, err := parseServerInfo([]byte(out)); err == nil {
 			t.Errorf("parseServerInfo(%q) expected error", out)

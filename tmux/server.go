@@ -1,9 +1,7 @@
 package tmux
 
 import (
-	"fmt"
-	"strconv"
-	"strings"
+	"errors"
 	"time"
 )
 
@@ -15,8 +13,7 @@ type ServerInfo struct {
 	StartTime  time.Time
 }
 
-// serverInfoFormat uses tabs as separators. tmux prints them as is.
-const serverInfoFormat = "#{version}\t#{pid}\t#{socket_path}\t#{start_time}"
+var serverInfoFormat = formatOf("version", "pid", "start_time", "socket_path")
 
 // ServerInfo asks the server for its version, pid, socket and start time.
 // The returned error wraps ErrNoServer when no server is running.
@@ -34,27 +31,33 @@ func (c *Client) ServerInfo() (*ServerInfo, *CommandError) {
 }
 
 func parseServerInfo(out []byte) (*ServerInfo, error) {
-	line := strings.TrimRight(string(out), "\r\n")
-
-	fields := strings.Split(line, "\t")
-	if len(fields) != 4 {
-		return nil, fmt.Errorf("unexpected server info %q: want 4 tab separated fields, got %d", line, len(fields))
+	ls := lines(out)
+	if len(ls) != 1 {
+		return nil, errors.New("unexpected server info: want exactly one line")
 	}
 
-	pid, err := strconv.Atoi(fields[1])
+	fields, err := splitFields(ls[0], 4)
 	if err != nil {
-		return nil, fmt.Errorf("parse server pid %q: %w", fields[1], err)
+		return nil, err
 	}
 
-	start, err := strconv.ParseInt(fields[3], 10, 64)
+	pid, err := parseInt("server pid", fields[1])
 	if err != nil {
-		return nil, fmt.Errorf("parse server start time %q: %w", fields[3], err)
+		return nil, err
+	}
+
+	start, err := parseUnix("server start time", fields[2])
+	if err != nil {
+		return nil, err
+	}
+	if start.IsZero() {
+		return nil, errors.New("unexpected server info: empty start time")
 	}
 
 	return &ServerInfo{
 		Version:    fields[0],
 		PID:        pid,
-		SocketPath: fields[2],
-		StartTime:  time.Unix(start, 0),
+		StartTime:  start,
+		SocketPath: fields[3],
 	}, nil
 }

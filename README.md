@@ -6,7 +6,7 @@ Prometheus metrics for your tmux sessions, windows and panes
 ![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/AthennaMind/tmux-exporter/ci.yml)
 ![GitHub go.mod Go version (branch)](https://img.shields.io/github/go-mod/go-version/AthennaMind/tmux-exporter/main)
 
-> **Status: early scaffold.** Only the server health metrics work today. Session, window and pane collectors are planned. See the [roadmap](#roadmap).
+> **Status: early.** Server health and session metrics work today. Window, pane and client collectors are planned. See the [roadmap](#roadmap).
 
 ## Table of Contents
 
@@ -99,7 +99,7 @@ To disable the exporter metrics itself use the following flag:
 
 ### Security
 
-Metrics expose session names, working directories and running commands once the collectors land. Treat `/metrics` as sensitive:
+Metrics expose session names today. Pane metrics will add running commands. Treat `/metrics` as sensitive:
 
 - Listen on localhost, or a private interface, when you can.
 - Use `--web.config.file` for TLS and basic auth. See [exporter-toolkit web configuration](https://github.com/prometheus/exporter-toolkit/blob/master/docs/web-configuration.md).
@@ -146,7 +146,7 @@ Flags:
 
 ## Roadmap
 
-1. **Sessions, windows, panes.** Attached state, created and last activity times, pane command, dead panes and exit status, bell and silence alerts, history size, clients.
+1. **Windows, panes, clients.** Last activity, pane command, dead panes and exit status, bell and silence alerts, history size, attached clients. Sessions are done.
 2. **Process collector, opt in.** CPU, memory and child count per pane from the process tree under the pane pid. Tells a working agent from an idle one.
 3. **Output collector.** Bytes written per pane through tmux control mode. The best "is it alive" signal.
 4. **Agent state, opt in, off by default.** Detects "waiting for input" from the last lines of a pane. Reads terminal content, so it stays off unless enabled.
