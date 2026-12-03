@@ -61,6 +61,10 @@ func main() {
 		collectorOptionFuncs = append(collectorOptionFuncs, collector.WithoutPanesCollector())
 		logger.Info("panes collector disabled")
 	}
+	if !collectorsSwitches.Clients {
+		collectorOptionFuncs = append(collectorOptionFuncs, collector.WithoutClientsCollector())
+		logger.Info("clients collector disabled")
+	}
 
 	collectorInstance, err := collector.New(tmuxClient, logger, collectorOptionFuncs...)
 	if err != nil {

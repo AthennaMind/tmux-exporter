@@ -6,7 +6,7 @@ Prometheus metrics for your tmux sessions, windows and panes
 ![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/AthennaMind/tmux-exporter/ci.yml)
 ![GitHub go.mod Go version (branch)](https://img.shields.io/github/go-mod/go-version/AthennaMind/tmux-exporter/main)
 
-> **Status: early.** Server, session, window and pane metrics work today. Client and process collectors are planned. See the [roadmap](#roadmap).
+> **Status: early.** Server, session, window, pane and client metrics work today. A process collector is planned. See the [roadmap](#roadmap).
 
 ## Table of Contents
 
@@ -94,6 +94,7 @@ Gathering metrics for specific subsystems can be disabled with the following fla
 - `--exporter.disable-sessions` - Disable the scraping of tmux sessions. Defaults to `false`.
 - `--exporter.disable-windows` - Disable the scraping of tmux windows. Defaults to `false`.
 - `--exporter.disable-panes` - Disable the scraping of tmux panes. Defaults to `false`.
+- `--exporter.disable-clients` - Disable the scraping of tmux clients. Defaults to `false`.
 
 To disable the exporter metrics itself use the following flag:
 
@@ -121,6 +122,9 @@ Flags:
       --[no-]exporter.disable-panes
                                  Disable the scraping of tmux panes
                                  ($TMUX_EXPORTER_DISABLE_PANES)
+      --[no-]exporter.disable-clients
+                                 Disable the scraping of tmux clients
+                                 ($TMUX_EXPORTER_DISABLE_CLIENTS)
       --web.telemetry-path="/metrics"
                                  Path under which to expose metrics.
       --[no-]web.disable-exporter-metrics
@@ -154,9 +158,8 @@ Flags:
 
 ## Roadmap
 
-1. **Clients.** Attached clients by terminal and last activity. Sessions, windows and panes are done.
-2. **Process collector, opt in.** CPU, memory and child count per pane from the process tree under the pane pid. Tells a working agent from an idle one.
-3. **Output collector.** Bytes written per pane through tmux control mode. The best "is it alive" signal.
-4. **Agent state, opt in, off by default.** Detects "waiting for input" from the last lines of a pane. Reads terminal content, so it stays off unless enabled.
-5. **Multi socket.** Scrape every tmux server on the host when running as root.
-6. Grafana dashboard and alert rules.
+1. **Process collector, opt in.** CPU, memory and child count per pane from the process tree under the pane pid. Tells a working agent from an idle one.
+2. **Output collector.** Bytes written per pane through tmux control mode. The best "is it alive" signal.
+3. **Agent state, opt in, off by default.** Detects "waiting for input" from the last lines of a pane. Reads terminal content, so it stays off unless enabled.
+4. **Multi socket.** Scrape every tmux server on the host when running as root.
+5. Grafana dashboard and alert rules.

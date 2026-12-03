@@ -18,6 +18,7 @@ const (
 	SessionsSubsystem = "session"
 	WindowsSubsystem  = "window"
 	PanesSubsystem    = "pane"
+	ClientsSubsystem  = "client"
 )
 
 // CollectorInstance is the interface a subsystem specific collector must implement.
@@ -77,6 +78,12 @@ func WithoutWindowsCollector() Option {
 // removes the pane collector from the list of collectors
 func WithoutPanesCollector() Option {
 	return withoutCollectorInstance(PanesSubsystem)
+}
+
+// WithoutClientsCollector Option
+// removes the client collector from the list of collectors
+func WithoutClientsCollector() Option {
+	return withoutCollectorInstance(ClientsSubsystem)
 }
 
 // New creates a new Collector instance.

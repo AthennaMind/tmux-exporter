@@ -59,6 +59,7 @@ func newTestCollector(t *testing.T, replies map[string]reply, opts ...Option) *C
 		"list-sessions": {},
 		"list-windows":  {},
 		"list-panes":    {},
+		"list-clients":  {},
 	}
 	maps.Copy(merged, replies)
 

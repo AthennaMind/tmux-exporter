@@ -140,3 +140,47 @@ func TestCollectWindowsPanesDisabled(t *testing.T) {
 tmux_sessions 0
 `, "tmux_sessions", "tmux_windows", "tmux_panes", "tmux_exporter_command_errors_total")
 }
+
+func TestCollectClients(t *testing.T) {
+	c := newTestCollector(t, map[string]reply{
+		"display-message": {stdout: serverInfoOut},
+		"list-clients": {stdout: "898846\t1796304700\t1796304702\t0\t0\t/dev/pts/0\txterm-256color\tuser\ttmuxde\n" +
+			"900494\t1796304718\t1796304718\t1\t1\tclient-900494\txterm-256color\tuser\twork\n"},
+	})
+
+	compare(t, c, `
+# HELP tmux_clients Number of clients attached to the tmux server, control mode clients included.
+# TYPE tmux_clients gauge
+tmux_clients 2
+# HELP tmux_client_info Client session, terminal, user and mode. Value is always 1.
+# TYPE tmux_client_info gauge
+tmux_client_info{client="/dev/pts/0",control_mode="0",read_only="0",session="tmuxde",termname="xterm-256color",user="user"} 1
+tmux_client_info{client="client-900494",control_mode="1",read_only="1",session="work",termname="xterm-256color",user="user"} 1
+# HELP tmux_client_created_timestamp_seconds Time the client attached since unix epoch in seconds.
+# TYPE tmux_client_created_timestamp_seconds gauge
+tmux_client_created_timestamp_seconds{client="/dev/pts/0"} 1.7963047e+09
+tmux_client_created_timestamp_seconds{client="client-900494"} 1.796304718e+09
+# HELP tmux_client_last_activity_timestamp_seconds Last input from the client since unix epoch in seconds.
+# TYPE tmux_client_last_activity_timestamp_seconds gauge
+tmux_client_last_activity_timestamp_seconds{client="/dev/pts/0"} 1.796304702e+09
+tmux_client_last_activity_timestamp_seconds{client="client-900494"} 1.796304718e+09
+`,
+		"tmux_clients",
+		"tmux_client_info",
+		"tmux_client_created_timestamp_seconds",
+		"tmux_client_last_activity_timestamp_seconds",
+	)
+}
+
+func TestCollectClientsDisabled(t *testing.T) {
+	c := newTestCollector(t, map[string]reply{
+		"display-message": {stdout: serverInfoOut},
+		"list-clients":    {stderr: "must not be called\n", err: errExit},
+	}, WithoutClientsCollector())
+
+	compare(t, c, `
+# HELP tmux_sessions Number of tmux sessions.
+# TYPE tmux_sessions gauge
+tmux_sessions 0
+`, "tmux_sessions", "tmux_clients", "tmux_exporter_command_errors_total")
+}

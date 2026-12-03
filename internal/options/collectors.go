@@ -15,6 +15,10 @@ var (
 		"exporter.disable-panes",
 		"Disable the scraping of tmux panes",
 	).Envar("TMUX_EXPORTER_DISABLE_PANES").Default("false").Bool()
+	clientsCollectorDisabled = kingpin.Flag(
+		"exporter.disable-clients",
+		"Disable the scraping of tmux clients",
+	).Envar("TMUX_EXPORTER_DISABLE_CLIENTS").Default("false").Bool()
 )
 
 // CollectorsDisableSwitch hold the enabled/disabled state of the collectors
@@ -22,6 +26,7 @@ type CollectorsDisableSwitch struct {
 	Sessions bool
 	Windows  bool
 	Panes    bool
+	Clients  bool
 }
 
 // CollectorsSwitches returns configured instances of CollectorsDisableSwitch
@@ -30,5 +35,6 @@ func CollectorsSwitches() CollectorsDisableSwitch {
 		Sessions: !*sessionsCollectorDisabled,
 		Windows:  !*windowsCollectorDisabled,
 		Panes:    !*panesCollectorDisabled,
+		Clients:  !*clientsCollectorDisabled,
 	}
 }

@@ -14,7 +14,7 @@ tmux_exporter_command_errors_total | Counter | command | n/a | Total number of f
 
 ### Sessions
 
-The `session` label is the session name. tmux keeps names unique per server. Renaming a session starts a new series.
+The `session` label is the session name. tmux keeps names unique per server. Renaming a session starts a new series. `tmux_session_attached` counts control mode clients too, the same way tmux does.
 
 | Metric Name | Type | Labels | Subsystem | Description | Disable Flag |
 | --- | --- | --- | --- | --- | --- |
@@ -80,10 +80,23 @@ Example queries and alerts:
   expr: tmux_window_alert{type="bell"} == 1
 ```
 
+### Clients
+
+The `client` label is the client name: the tty path for terminals, `client-<pid>` for control mode clients. tmux `client_flags` is left out on purpose. It flips `focused` every time you switch terminal windows.
+
+| Metric Name | Type | Labels | Subsystem | Description | Disable Flag |
+| --- | --- | --- | --- | --- | --- |
+tmux_clients | Gauge | n/a | Clients | Number of attached clients, control mode clients included | --exporter.disable-clients |
+tmux_client_info | Gauge | client, session, termname, user, control_mode, read_only | Clients | Client session, terminal, user and mode. Value is always 1 | --exporter.disable-clients |
+tmux_client_created_timestamp_seconds | Gauge | client | Clients | Time the client attached since unix epoch in seconds | --exporter.disable-clients |
+tmux_client_last_activity_timestamp_seconds | Gauge | client | Clients | Last input from the client since unix epoch in seconds | --exporter.disable-clients |
+
 ### Planned
 
 Not implemented yet. Names and labels may change before the first release.
 
 | Metric Name | Type | Labels | Subsystem | Description | Disable Flag |
 | --- | --- | --- | --- | --- | --- |
-tmux_clients | Gauge | termname | Clients | Number of attached clients | n/a |
+tmux_pane_processes | Gauge | session, window, pane | Process | Number of processes in the pane process tree | opt in |
+tmux_pane_cpu_seconds_total | Counter | session, window, pane | Process | CPU time used by the pane process tree | opt in |
+tmux_pane_resident_memory_bytes | Gauge | session, window, pane | Process | Resident memory of the pane process tree | opt in |

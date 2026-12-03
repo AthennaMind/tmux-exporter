@@ -24,6 +24,14 @@ func boolToFloat(b bool) float64 {
 	return 0
 }
 
+// boolLabel renders a flag as a label value: "1" or "0", like tmux.
+func boolLabel(b bool) string {
+	if b {
+		return "1"
+	}
+	return "0"
+}
+
 // sendTimestamp sends t as unix seconds. A zero t means tmux reported no
 // value, so nothing is sent. A 0 sample would read as 1970 in alerts.
 func sendTimestamp(ch chan<- prometheus.Metric, desc *prometheus.Desc, t time.Time, labelValues ...string) {
