@@ -1,0 +1,25 @@
+# systemd user unit. Runs as your user, so tmux finds your default socket.
+#
+#   install -m 0755 tmux-exporter ~/.local/bin/
+#   install -m 0644 tmux-exporter.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now tmux-exporter
+#
+# Keep running after logout:
+#   loginctl enable-linger "$USER"
+#
+# Metrics contain session names and running commands. The unit listens on
+# localhost only. Open it to the network on purpose, ideally with TLS and
+# basic auth through --web.config.file.
+
+[Unit]
+Description=Prometheus exporter for tmux
+Documentation=https://github.com/AthennaMind/tmux-exporter
+
+[Service]
+ExecStart=%h/.local/bin/tmux-exporter --web.listen-address=127.0.0.1:10064
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
