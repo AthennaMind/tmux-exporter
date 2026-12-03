@@ -17,6 +17,13 @@ func buildPrometheusDesc(subsystem, name, help string, labels []string) *prometh
 	)
 }
 
+func boolToFloat(b bool) float64 {
+	if b {
+		return 1
+	}
+	return 0
+}
+
 // sendTimestamp sends t as unix seconds. A zero t means tmux reported no
 // value, so nothing is sent. A 0 sample would read as 1970 in alerts.
 func sendTimestamp(ch chan<- prometheus.Metric, desc *prometheus.Desc, t time.Time, labelValues ...string) {

@@ -36,17 +36,54 @@ Example alerts:
   expr: time() - tmux_session_last_attached_timestamp_seconds > 7 * 86400
 ```
 
+### Windows
+
+Labels are `session` (name) and `window` (index). The window name changes with `automatic-rename`, so it only appears in `tmux_window_info`. A window linked into several sessions has one series per session.
+
+| Metric Name | Type | Labels | Subsystem | Description | Disable Flag |
+| --- | --- | --- | --- | --- | --- |
+tmux_windows | Gauge | n/a | Windows | Number of tmux windows. A linked window counts once | --exporter.disable-windows |
+tmux_window_info | Gauge | session, window, window_id, name | Windows | Window name and stable id. Value is always 1 | --exporter.disable-windows |
+tmux_window_panes | Gauge | session, window | Windows | Number of panes in the window | --exporter.disable-windows |
+tmux_window_last_activity_timestamp_seconds | Gauge | session, window | Windows | Last activity in the window since unix epoch in seconds | --exporter.disable-windows |
+tmux_window_alert | Gauge | session, window, type | Windows | Alert flag by type: bell, silence, activity (1 = set, 0 = clear). tmux clears it when a client views the window | --exporter.disable-windows |
+
+### Panes
+
+Labels are `session` (name), `window` (index) and `pane` (stable id like `%3`). The current command changes all the time, so it only appears in `tmux_pane_info`.
+
+Dead pane metrics need `remain-on-exit` on. Without it tmux closes the pane when its process exits and there is nothing left to report.
+
+| Metric Name | Type | Labels | Subsystem | Description | Disable Flag |
+| --- | --- | --- | --- | --- | --- |
+tmux_panes | Gauge | n/a | Panes | Number of tmux panes. A pane in a linked window counts once | --exporter.disable-panes |
+tmux_pane_info | Gauge | session, window, pane, command | Panes | Pane and its current foreground command. Value is always 1 | --exporter.disable-panes |
+tmux_pane_history_lines | Gauge | session, window, pane | Panes | Number of lines in the pane scrollback | --exporter.disable-panes |
+tmux_pane_dead | Gauge | session, window, pane | Panes | Pane process exited and remain-on-exit kept the pane (1 = dead, 0 = running) | --exporter.disable-panes |
+tmux_pane_exit_status | Gauge | session, window, pane | Panes | Exit status of a dead pane. Absent when running or killed by a signal | --exporter.disable-panes |
+tmux_pane_exit_signal | Gauge | session, window, pane | Panes | Signal that killed a dead pane. Absent when running or exited normally | --exporter.disable-panes |
+tmux_pane_dead_timestamp_seconds | Gauge | session, window, pane | Panes | Time the pane died since unix epoch in seconds. Absent for running panes | --exporter.disable-panes |
+
+Example queries and alerts:
+
+```yaml
+# Panes per command, for example how many claude or codex agents run.
+#   count by (command) (tmux_pane_info)
+
+# A pane process exited with an error.
+- alert: TmuxPaneFailed
+  expr: tmux_pane_exit_status > 0
+  annotations:
+    summary: "{{ $labels.session }}:{{ $labels.window }} pane {{ $labels.pane }} exited {{ $value }}"
+# Something rang the bell, for example an agent waiting for input.
+- alert: TmuxWindowBell
+  expr: tmux_window_alert{type="bell"} == 1
+```
+
 ### Planned
 
 Not implemented yet. Names and labels may change before the first release.
 
 | Metric Name | Type | Labels | Subsystem | Description | Disable Flag |
 | --- | --- | --- | --- | --- | --- |
-tmux_window_last_activity_timestamp_seconds | Gauge | session, window | Windows | Last activity in the window | n/a |
-tmux_window_alert | Gauge | session, window, type | Windows | Bell, silence or activity flag set on the window | n/a |
-tmux_pane_info | Gauge | session, window, pane, command | Panes | Pane and its current command. Value is always 1 | n/a |
-tmux_pane_dead | Gauge | session, window, pane | Panes | Pane process exited (needs remain-on-exit) | n/a |
-tmux_pane_exit_status | Gauge | session, window, pane | Panes | Exit status of a dead pane | n/a |
-tmux_pane_history_lines | Gauge | session, window, pane | Panes | Lines in the pane scrollback | n/a |
-tmux_panes_by_command | Gauge | command | Panes | Number of panes per current command | n/a |
 tmux_clients | Gauge | termname | Clients | Number of attached clients | n/a |

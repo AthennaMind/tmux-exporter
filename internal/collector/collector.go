@@ -16,6 +16,8 @@ const namespace = "tmux"
 
 const (
 	SessionsSubsystem = "session"
+	WindowsSubsystem  = "window"
+	PanesSubsystem    = "pane"
 )
 
 // CollectorInstance is the interface a subsystem specific collector must implement.
@@ -63,6 +65,18 @@ func withoutCollectorInstance(name string) Option {
 // removes the session collector from the list of collectors
 func WithoutSessionsCollector() Option {
 	return withoutCollectorInstance(SessionsSubsystem)
+}
+
+// WithoutWindowsCollector Option
+// removes the window collector from the list of collectors
+func WithoutWindowsCollector() Option {
+	return withoutCollectorInstance(WindowsSubsystem)
+}
+
+// WithoutPanesCollector Option
+// removes the pane collector from the list of collectors
+func WithoutPanesCollector() Option {
+	return withoutCollectorInstance(PanesSubsystem)
 }
 
 // New creates a new Collector instance.

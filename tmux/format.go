@@ -63,3 +63,32 @@ func parseUnix(name, s string) (time.Time, error) {
 	}
 	return time.Unix(v, 0), nil
 }
+
+// parseFlag parses a tmux 0/1 flag. Empty means unset and returns false.
+func parseFlag(name, s string) (bool, error) {
+	switch s {
+	case "1":
+		return true, nil
+	case "0", "":
+		return false, nil
+	}
+	return false, fmt.Errorf("parse %s %q: want 0 or 1", name, s)
+}
+
+// OptionalInt is an int that tmux may leave empty, for example the exit
+// status of a pane that is still running.
+type OptionalInt struct {
+	Value int
+	Valid bool
+}
+
+func parseOptionalInt(name, s string) (OptionalInt, error) {
+	if s == "" {
+		return OptionalInt{}, nil
+	}
+	v, err := parseInt(name, s)
+	if err != nil {
+		return OptionalInt{}, err
+	}
+	return OptionalInt{Value: v, Valid: true}, nil
+}

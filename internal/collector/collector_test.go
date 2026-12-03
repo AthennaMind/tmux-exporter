@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"maps"
 	"strings"
 	"testing"
 
@@ -48,11 +49,20 @@ func subcommand(args []string) string {
 	return ""
 }
 
+// newTestCollector scripts tmux with replies. Every list command answers
+// with empty output unless the test overrides it.
 func newTestCollector(t *testing.T, replies map[string]reply, opts ...Option) *Collector {
 	t.Helper()
 	log := slog.New(slog.DiscardHandler)
 
-	client, err := tmux.NewClient(tmux.Config{}, log, tmux.WithRunner(scriptedRunner(replies)))
+	merged := map[string]reply{
+		"list-sessions": {},
+		"list-windows":  {},
+		"list-panes":    {},
+	}
+	maps.Copy(merged, replies)
+
+	client, err := tmux.NewClient(tmux.Config{}, log, tmux.WithRunner(scriptedRunner(merged)))
 	if err != nil {
 		t.Fatalf("tmux.NewClient: %v", err)
 	}
@@ -181,9 +191,10 @@ tmux_session_attached{session="dup"} 1
 }
 
 func TestCollectSessionsDisabled(t *testing.T) {
-	// No list-sessions reply: a call would fail and count an error.
+	// list-sessions fails: a call would count an error.
 	c := newTestCollector(t, map[string]reply{
 		"display-message": {stdout: serverInfoOut},
+		"list-sessions":   {stderr: "must not be called\n", err: errExit},
 	}, WithoutSessionsCollector())
 
 	compare(t, c, `

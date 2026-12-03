@@ -1,0 +1,142 @@
+package collector
+
+import "testing"
+
+func TestCollectWindows(t *testing.T) {
+	// @1 is linked into "work" and "other". It rang the bell in "work".
+	c := newTestCollector(t, map[string]reply{
+		"display-message": {stdout: serverInfoOut},
+		"list-windows": {stdout: "@0\t0\t1\t1796304222\t0\t0\t0\twork\teditor\n" +
+			"@1\t1\t2\t1796304230\t1\t0\t1\twork\tclaude\n" +
+			"@1\t5\t2\t1796304230\t0\t0\t0\tother\tclaude\n"},
+	})
+
+	compare(t, c, `
+# HELP tmux_windows Number of tmux windows. A window linked into several sessions counts once.
+# TYPE tmux_windows gauge
+tmux_windows 2
+# HELP tmux_window_info Window name and id. Value is always 1.
+# TYPE tmux_window_info gauge
+tmux_window_info{name="claude",session="other",window="5",window_id="@1"} 1
+tmux_window_info{name="claude",session="work",window="1",window_id="@1"} 1
+tmux_window_info{name="editor",session="work",window="0",window_id="@0"} 1
+# HELP tmux_window_panes Number of panes in the window.
+# TYPE tmux_window_panes gauge
+tmux_window_panes{session="other",window="5"} 2
+tmux_window_panes{session="work",window="0"} 1
+tmux_window_panes{session="work",window="1"} 2
+# HELP tmux_window_last_activity_timestamp_seconds Last activity in the window since unix epoch in seconds.
+# TYPE tmux_window_last_activity_timestamp_seconds gauge
+tmux_window_last_activity_timestamp_seconds{session="other",window="5"} 1.79630423e+09
+tmux_window_last_activity_timestamp_seconds{session="work",window="0"} 1.796304222e+09
+tmux_window_last_activity_timestamp_seconds{session="work",window="1"} 1.79630423e+09
+# HELP tmux_window_alert Window alert flag by type: bell, silence or activity (1 = set, 0 = clear). tmux clears flags when a client views the window.
+# TYPE tmux_window_alert gauge
+tmux_window_alert{session="other",type="activity",window="5"} 0
+tmux_window_alert{session="other",type="bell",window="5"} 0
+tmux_window_alert{session="other",type="silence",window="5"} 0
+tmux_window_alert{session="work",type="activity",window="0"} 0
+tmux_window_alert{session="work",type="activity",window="1"} 1
+tmux_window_alert{session="work",type="bell",window="0"} 0
+tmux_window_alert{session="work",type="bell",window="1"} 1
+tmux_window_alert{session="work",type="silence",window="0"} 0
+tmux_window_alert{session="work",type="silence",window="1"} 0
+`,
+		"tmux_windows",
+		"tmux_window_info",
+		"tmux_window_panes",
+		"tmux_window_last_activity_timestamp_seconds",
+		"tmux_window_alert",
+	)
+}
+
+func TestCollectPanes(t *testing.T) {
+	// %1 sits in window @1, linked into "work" and "other". %2 exited 3,
+	// %3 was killed by SIGTERM. Both stay because of remain-on-exit.
+	c := newTestCollector(t, map[string]reply{
+		"display-message": {stdout: serverInfoOut},
+		"list-panes": {stdout: "%0\t@0\t0\t100\t120\t0\t\t\t\twork\tvim\n" +
+			"%1\t@1\t1\t101\t5\t0\t\t\t\twork\tclaude\n" +
+			"%2\t@1\t1\t102\t0\t1\t3\t\t1796304231\twork\tsh\n" +
+			"%3\t@2\t2\t103\t0\t1\t\t15\t1796304232\twork\tsh\n" +
+			"%1\t@1\t5\t101\t5\t0\t\t\t\tother\tclaude\n"},
+	})
+
+	compare(t, c, `
+# HELP tmux_panes Number of tmux panes. A pane in a window linked into several sessions counts once.
+# TYPE tmux_panes gauge
+tmux_panes 4
+# HELP tmux_pane_info Pane and its current foreground command. Value is always 1.
+# TYPE tmux_pane_info gauge
+tmux_pane_info{command="claude",pane="%1",session="other",window="5"} 1
+tmux_pane_info{command="claude",pane="%1",session="work",window="1"} 1
+tmux_pane_info{command="sh",pane="%2",session="work",window="1"} 1
+tmux_pane_info{command="sh",pane="%3",session="work",window="2"} 1
+tmux_pane_info{command="vim",pane="%0",session="work",window="0"} 1
+# HELP tmux_pane_history_lines Number of lines in the pane scrollback.
+# TYPE tmux_pane_history_lines gauge
+tmux_pane_history_lines{pane="%0",session="work",window="0"} 120
+tmux_pane_history_lines{pane="%1",session="other",window="5"} 5
+tmux_pane_history_lines{pane="%1",session="work",window="1"} 5
+tmux_pane_history_lines{pane="%2",session="work",window="1"} 0
+tmux_pane_history_lines{pane="%3",session="work",window="2"} 0
+# HELP tmux_pane_dead Pane process exited and remain-on-exit kept the pane (1 = dead, 0 = running).
+# TYPE tmux_pane_dead gauge
+tmux_pane_dead{pane="%0",session="work",window="0"} 0
+tmux_pane_dead{pane="%1",session="other",window="5"} 0
+tmux_pane_dead{pane="%1",session="work",window="1"} 0
+tmux_pane_dead{pane="%2",session="work",window="1"} 1
+tmux_pane_dead{pane="%3",session="work",window="2"} 1
+# HELP tmux_pane_exit_status Exit status of a dead pane. Absent when the pane runs or was killed by a signal.
+# TYPE tmux_pane_exit_status gauge
+tmux_pane_exit_status{pane="%2",session="work",window="1"} 3
+# HELP tmux_pane_exit_signal Signal number that killed a dead pane. Absent when the pane runs or exited normally.
+# TYPE tmux_pane_exit_signal gauge
+tmux_pane_exit_signal{pane="%3",session="work",window="2"} 15
+# HELP tmux_pane_dead_timestamp_seconds Time the pane died since unix epoch in seconds. Absent for running panes.
+# TYPE tmux_pane_dead_timestamp_seconds gauge
+tmux_pane_dead_timestamp_seconds{pane="%2",session="work",window="1"} 1.796304231e+09
+tmux_pane_dead_timestamp_seconds{pane="%3",session="work",window="2"} 1.796304232e+09
+`,
+		"tmux_panes",
+		"tmux_pane_info",
+		"tmux_pane_history_lines",
+		"tmux_pane_dead",
+		"tmux_pane_exit_status",
+		"tmux_pane_exit_signal",
+		"tmux_pane_dead_timestamp_seconds",
+	)
+}
+
+func TestCollectPanesError(t *testing.T) {
+	// A broken list-panes only drops pane metrics. Other collectors still report.
+	c := newTestCollector(t, map[string]reply{
+		"display-message": {stdout: serverInfoOut},
+		"list-sessions":   {stdout: "$0\t1\t1\t1796303143\t1796303143\t\twork\n"},
+		"list-panes":      {stdout: "garbage\n"},
+	})
+
+	compare(t, c, `
+# HELP tmux_sessions Number of tmux sessions.
+# TYPE tmux_sessions gauge
+tmux_sessions 1
+# HELP tmux_exporter_command_errors_total Total number of failed tmux commands by sub command.
+# TYPE tmux_exporter_command_errors_total counter
+tmux_exporter_command_errors_total{command="list-panes"} 1
+`, "tmux_sessions", "tmux_panes", "tmux_exporter_command_errors_total")
+}
+
+func TestCollectWindowsPanesDisabled(t *testing.T) {
+	// Both commands fail: any call would count an error.
+	c := newTestCollector(t, map[string]reply{
+		"display-message": {stdout: serverInfoOut},
+		"list-windows":    {stderr: "must not be called\n", err: errExit},
+		"list-panes":      {stderr: "must not be called\n", err: errExit},
+	}, WithoutWindowsCollector(), WithoutPanesCollector())
+
+	compare(t, c, `
+# HELP tmux_sessions Number of tmux sessions.
+# TYPE tmux_sessions gauge
+tmux_sessions 0
+`, "tmux_sessions", "tmux_windows", "tmux_panes", "tmux_exporter_command_errors_total")
+}

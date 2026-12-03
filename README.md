@@ -6,7 +6,7 @@ Prometheus metrics for your tmux sessions, windows and panes
 ![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/AthennaMind/tmux-exporter/ci.yml)
 ![GitHub go.mod Go version (branch)](https://img.shields.io/github/go-mod/go-version/AthennaMind/tmux-exporter/main)
 
-> **Status: early.** Server health and session metrics work today. Window, pane and client collectors are planned. See the [roadmap](#roadmap).
+> **Status: early.** Server, session, window and pane metrics work today. Client and process collectors are planned. See the [roadmap](#roadmap).
 
 ## Table of Contents
 
@@ -92,6 +92,8 @@ When no tmux server is running the exporter reports `tmux_up 0` and skips every 
 Gathering metrics for specific subsystems can be disabled with the following flags:
 
 - `--exporter.disable-sessions` - Disable the scraping of tmux sessions. Defaults to `false`.
+- `--exporter.disable-windows` - Disable the scraping of tmux windows. Defaults to `false`.
+- `--exporter.disable-panes` - Disable the scraping of tmux panes. Defaults to `false`.
 
 To disable the exporter metrics itself use the following flag:
 
@@ -99,7 +101,7 @@ To disable the exporter metrics itself use the following flag:
 
 ### Security
 
-Metrics expose session names today. Pane metrics will add running commands. Treat `/metrics` as sensitive:
+Metrics expose session names, window names and the command running in every pane. Treat `/metrics` as sensitive:
 
 - Listen on localhost, or a private interface, when you can.
 - Use `--web.config.file` for TLS and basic auth. See [exporter-toolkit web configuration](https://github.com/prometheus/exporter-toolkit/blob/master/docs/web-configuration.md).
@@ -113,6 +115,12 @@ Flags:
       --[no-]exporter.disable-sessions
                                  Disable the scraping of tmux sessions
                                  ($TMUX_EXPORTER_DISABLE_SESSIONS)
+      --[no-]exporter.disable-windows
+                                 Disable the scraping of tmux windows
+                                 ($TMUX_EXPORTER_DISABLE_WINDOWS)
+      --[no-]exporter.disable-panes
+                                 Disable the scraping of tmux panes
+                                 ($TMUX_EXPORTER_DISABLE_PANES)
       --web.telemetry-path="/metrics"
                                  Path under which to expose metrics.
       --[no-]web.disable-exporter-metrics
@@ -146,7 +154,7 @@ Flags:
 
 ## Roadmap
 
-1. **Windows, panes, clients.** Last activity, pane command, dead panes and exit status, bell and silence alerts, history size, attached clients. Sessions are done.
+1. **Clients.** Attached clients by terminal and last activity. Sessions, windows and panes are done.
 2. **Process collector, opt in.** CPU, memory and child count per pane from the process tree under the pane pid. Tells a working agent from an idle one.
 3. **Output collector.** Bytes written per pane through tmux control mode. The best "is it alive" signal.
 4. **Agent state, opt in, off by default.** Detects "waiting for input" from the last lines of a pane. Reads terminal content, so it stays off unless enabled.
