@@ -77,7 +77,7 @@ curl -fsSL https://github.com/tmux/tmux/releases/download/3.8/tmux-3.8.tar.gz | 
 
 ### Before PR
 
-- Make sure to sync the vendor if the dependencies have changed.
+- Make sure to sync the vendor if the dependencies have changed. CI builds from `vendor/` only, with `GOFLAGS=-mod=vendor`, `GOPROXY=off` and `GOTOOLCHAIN=local`. A dependency missing from `vendor/` fails CI.
 
 ```bash
 make sync-vendor

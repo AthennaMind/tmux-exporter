@@ -1,9 +1,5 @@
 version: 2
 
-before:
-  hooks:
-    - go mod tidy
-
 builds:
   # tmux targets. No windows build, tmux does not run there natively.
   - env:
