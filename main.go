@@ -5,6 +5,8 @@ import (
 	"os"
 	"os/signal"
 	"runtime"
+	"runtime/debug"
+	"strings"
 	"syscall"
 
 	"github.com/AthennaMind/tmux-exporter/internal/collector"
@@ -18,10 +20,25 @@ import (
 	"github.com/prometheus/exporter-toolkit/web"
 )
 
+// version is set at build time with -X main.version.
 var version = ""
 
+// buildVersion returns version. Without it, for example after go install,
+// it falls back to the module version.
+func buildVersion() string {
+	if version != "" {
+		return version
+	}
+	// goreleaser and the image report "0.1.0", Go reports "v0.1.0".
+	if info, ok := debug.ReadBuildInfo(); ok && info.Main.Version != "" {
+		return strings.TrimPrefix(info.Main.Version, "v")
+	}
+	return "unknown"
+}
+
 func main() {
-	options.Init()
+	version = buildVersion()
+	options.Init(version)
 	logger := promslog.New(options.PromLogConfig)
 
 	runtime.GOMAXPROCS(*options.MaxProcs)
