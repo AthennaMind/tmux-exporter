@@ -4,6 +4,7 @@ Prometheus metrics for your tmux sessions, windows and panes
 
 ![GitHub License](https://img.shields.io/github/license/AthennaMind/tmux-exporter)
 ![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/AthennaMind/tmux-exporter/ci.yml)
+![Integration](https://img.shields.io/github/actions/workflow/status/AthennaMind/tmux-exporter/integration.yml?label=integration)
 ![GitHub go.mod Go version (branch)](https://img.shields.io/github/go-mod/go-version/AthennaMind/tmux-exporter/main)
 
 > **Status: early.** Server, session, window, pane, client and process metrics work. The process collector is Linux only. See the [roadmap](#roadmap).

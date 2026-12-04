@@ -1,0 +1,74 @@
+name: Integration
+
+# Runs the exporter against real tmux servers, one job per tmux release.
+# Separate from CI on purpose: the unit tests there need no tmux.
+
+on:
+  push:
+    branches:
+      - "main"
+  pull_request:
+    branches:
+      - "main"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: tmux ${{ matrix.tmux.version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The latest release of the three newest tmux release lines.
+        # sha256 of the release tarball. Bump both together.
+        tmux:
+          - version: "3.8"
+            sha256: e79c699c7e949dccd0a4a125e17b8d1261e311b16979dbc8eb34542f3966d82e
+          - version: "3.7c"
+            sha256: 7c60cae9a0e25288e2e24750aafc9e8800fc7fd4555e447e1b29ee4201cfb3bf
+          - version: "3.6b"
+            sha256: 390759d25fdba016887ec982b808927e637070fd7d03a8021f8ef3102b9ae3c7
+    env:
+      TMUX_VERSION: ${{ matrix.tmux.version }}
+      TMUX_SHA256: ${{ matrix.tmux.sha256 }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.3"
+
+      # Build and runtime dependencies. Needed on a cache hit too, the
+      # cached tmux links against libevent and ncurses.
+      - name: Install tmux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bison pkg-config libevent-dev libncurses-dev
+
+      # The cached binary only runs on the image it was built on.
+      - name: Detect runner image
+        id: image
+        run: echo "os=$(. /etc/os-release && echo "${ID}-${VERSION_ID}")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache tmux
+        id: cache-tmux
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/tmux/${{ matrix.tmux.version }}
+          key: tmux-${{ steps.image.outputs.os }}-${{ runner.arch }}-${{ matrix.tmux.version }}-${{ hashFiles('scripts/build-tmux.sh') }}
+
+      - name: Build tmux
+        if: steps.cache-tmux.outputs.cache-hit != 'true'
+        run: scripts/build-tmux.sh "$TMUX_VERSION" "$HOME/.cache/tmux/$TMUX_VERSION" "$TMUX_SHA256"
+
+      - name: Run integration tests
+        run: |
+          export TMUX_BINARY="$HOME/.cache/tmux/$TMUX_VERSION/bin/tmux"
+          export TMUX_EXPECTED_VERSION="$TMUX_VERSION"
+          "$TMUX_BINARY" -V
+          make test-integration GOTESTFLAGS=-v
