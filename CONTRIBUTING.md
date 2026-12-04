@@ -89,3 +89,9 @@ make sync-vendor
 make test
 make lint
 ```
+
+- Never commit secrets. The `Gitleaks` workflow scans the full git history on every push and pull request, with the rules in `.gitleaks.toml`. To scan locally with [gitleaks](https://github.com/gitleaks/gitleaks) installed:
+
+```bash
+gitleaks git --redact --verbose .
+```
