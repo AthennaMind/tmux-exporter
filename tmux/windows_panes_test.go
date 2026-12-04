@@ -93,6 +93,33 @@ func TestListPanes(t *testing.T) {
 	}
 }
 
+func TestListPanesDeadWithoutPID(t *testing.T) {
+	// Real list-panes -a output from tmux 3.8 with remain-on-exit on. It
+	// clears pane_pid when the pane dies.
+	out := "%0\t@0\t0\t10937\t0\t0\t\t\t\twork\tsleep\n" +
+		"%1\t@1\t1\t\t1\t1\t3\t\t1796418657\twork\tsh\n" +
+		"%2\t@2\t2\t\t1\t1\t\t15\t1796418657\twork\tsh\n"
+
+	c := newTestClient(t, Config{}, &fakeRun{stdout: out})
+
+	got, err := c.ListPanes()
+	if err != nil {
+		t.Fatalf("ListPanes: %v", err)
+	}
+
+	dead := time.Unix(1796418657, 0)
+	want := []Pane{
+		{ID: "%0", WindowID: "@0", WindowIndex: 0, PID: 10937, Session: "work", Command: "sleep"},
+		{ID: "%1", WindowID: "@1", WindowIndex: 1, HistoryLines: 1, Session: "work", Command: "sh",
+			Dead: true, ExitStatus: OptionalInt{Value: 3, Valid: true}, DeadSince: dead},
+		{ID: "%2", WindowID: "@2", WindowIndex: 2, HistoryLines: 1, Session: "work", Command: "sh",
+			Dead: true, ExitSignal: OptionalInt{Value: 15, Valid: true}, DeadSince: dead},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("ListPanes =\n%+v\nwant\n%+v", got, want)
+	}
+}
+
 func TestListPanesCommandKeepsSeparator(t *testing.T) {
 	out := "%0\t@0\t0\t1\t0\t0\t\t\t\twork\todd\tcmd\n"
 	c := newTestClient(t, Config{}, &fakeRun{stdout: out})
