@@ -9,6 +9,7 @@ import (
 
 	"github.com/AthennaMind/tmux-exporter/internal/collector"
 	"github.com/AthennaMind/tmux-exporter/internal/options"
+	"github.com/AthennaMind/tmux-exporter/internal/proctree"
 	"github.com/AthennaMind/tmux-exporter/tmux"
 	"github.com/prometheus/client_golang/prometheus"
 	promcollectors "github.com/prometheus/client_golang/prometheus/collectors"
@@ -64,6 +65,16 @@ func main() {
 	if !collectorsSwitches.Clients {
 		collectorOptionFuncs = append(collectorOptionFuncs, collector.WithoutClientsCollector())
 		logger.Info("clients collector disabled")
+	}
+	switch {
+	case !collectorsSwitches.Processes:
+		collectorOptionFuncs = append(collectorOptionFuncs, collector.WithoutProcessCollector())
+		logger.Debug("process collector disabled; enable with --exporter.enable-processes")
+	case !proctree.Supported:
+		collectorOptionFuncs = append(collectorOptionFuncs, collector.WithoutProcessCollector())
+		logger.Warn("process collector is linux only; disabled", "os", runtime.GOOS)
+	default:
+		logger.Info("process collector enabled")
 	}
 
 	collectorInstance, err := collector.New(tmuxClient, logger, collectorOptionFuncs...)

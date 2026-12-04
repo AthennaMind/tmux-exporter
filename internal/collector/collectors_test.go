@@ -1,6 +1,10 @@
 package collector
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/prometheus/client_golang/prometheus/testutil"
+)
 
 func TestCollectWindows(t *testing.T) {
 	// @1 is linked into "work" and "other". It rang the bell in "work".
@@ -183,4 +187,36 @@ func TestCollectClientsDisabled(t *testing.T) {
 # TYPE tmux_sessions gauge
 tmux_sessions 0
 `, "tmux_sessions", "tmux_clients", "tmux_exporter_command_errors_total")
+}
+
+func TestCollectorSuccessAndDuration(t *testing.T) {
+	c := newTestCollector(t, map[string]reply{
+		"display-message": {stdout: serverInfoOut},
+		"list-sessions":   {stdout: "garbage\n"},
+	})
+
+	compare(t, c, `
+# HELP tmux_exporter_collector_success Did the collector succeed on the last scrape. (1 = yes, 0 = no). Absent when tmux was down.
+# TYPE tmux_exporter_collector_success gauge
+tmux_exporter_collector_success{collector="client"} 1
+tmux_exporter_collector_success{collector="pane"} 1
+tmux_exporter_collector_success{collector="session"} 0
+tmux_exporter_collector_success{collector="window"} 1
+`, "tmux_exporter_collector_success")
+
+	if n := testutil.CollectAndCount(c, "tmux_exporter_collector_duration_seconds"); n != 4 {
+		t.Errorf("got %d duration series, want 4", n)
+	}
+}
+
+func TestCollectorSuccessAbsentWhenDown(t *testing.T) {
+	c := newTestCollector(t, map[string]reply{
+		"display-message": {stderr: "no server running on /tmp/tmux-1000/default\n", err: errExit},
+	})
+
+	for _, name := range []string{"tmux_exporter_collector_success", "tmux_exporter_collector_duration_seconds"} {
+		if n := testutil.CollectAndCount(c, name); n != 0 {
+			t.Errorf("got %d %s series, want 0", n, name)
+		}
+	}
 }

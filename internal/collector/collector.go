@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/AthennaMind/tmux-exporter/tmux"
 	"github.com/prometheus/client_golang/prometheus"
@@ -19,6 +20,7 @@ const (
 	WindowsSubsystem  = "window"
 	PanesSubsystem    = "pane"
 	ClientsSubsystem  = "client"
+	ProcessSubsystem  = "process"
 )
 
 // CollectorInstance is the interface a subsystem specific collector must implement.
@@ -26,7 +28,10 @@ type CollectorInstance interface {
 	Register(namespace string, log *slog.Logger)
 	Name() string
 	Describe(ch chan<- *prometheus.Desc)
-	Update(client *tmux.Client, ch chan<- prometheus.Metric) *tmux.CommandError
+	// Update sends the collector metrics. A *tmux.CommandError counts in
+	// tmux_exporter_command_errors_total. Any error marks the collector
+	// failed in tmux_exporter_collector_success.
+	Update(client *tmux.Client, ch chan<- prometheus.Metric) error
 }
 
 // collectorInstances is the list of collectors that register themselves
@@ -43,6 +48,8 @@ type Collector struct {
 	serverStartTime *prometheus.Desc
 	scrapes         prometheus.Counter
 	commandErrors   *prometheus.CounterVec
+	success         *prometheus.Desc
+	duration        *prometheus.Desc
 	collectors      []CollectorInstance
 }
 
@@ -84,6 +91,12 @@ func WithoutPanesCollector() Option {
 // removes the client collector from the list of collectors
 func WithoutClientsCollector() Option {
 	return withoutCollectorInstance(ClientsSubsystem)
+}
+
+// WithoutProcessCollector Option
+// removes the process collector from the list of collectors
+func WithoutProcessCollector() Option {
+	return withoutCollectorInstance(ProcessSubsystem)
 }
 
 // New creates a new Collector instance.
@@ -132,6 +145,16 @@ func New(client *tmux.Client, log *slog.Logger, options ...Option) (*Collector, 
 		Help:      "Total number of failed tmux commands by sub command.",
 	}, []string{"command"})
 
+	c.success = buildPrometheusDesc("exporter", "collector_success",
+		"Did the collector succeed on the last scrape. (1 = yes, 0 = no). Absent when tmux was down.",
+		[]string{"collector"},
+	)
+
+	c.duration = buildPrometheusDesc("exporter", "collector_duration_seconds",
+		"Duration of the collector on the last scrape in seconds.",
+		[]string{"collector"},
+	)
+
 	return &c, nil
 }
 
@@ -142,6 +165,8 @@ func (c *Collector) Describe(ch chan<- *prometheus.Desc) {
 	ch <- c.serverStartTime
 	c.scrapes.Describe(ch)
 	c.commandErrors.Describe(ch)
+	ch <- c.success
+	ch <- c.duration
 
 	for _, collector := range c.collectors {
 		collector.Describe(ch)
@@ -170,6 +195,32 @@ func (c *Collector) collectServerMetrics(ch chan<- prometheus.Metric) bool {
 	return true
 }
 
+// runCollector runs one collector and reports its success and duration.
+func (c *Collector) runCollector(collector CollectorInstance, ch chan<- prometheus.Metric) {
+	start := time.Now()
+	err := collector.Update(c.client, ch)
+	elapsed := time.Since(start).Seconds()
+
+	success := 1.0
+	if err != nil {
+		success = 0
+		c.log.Error(
+			"failed to update",
+			"component", "collector",
+			"collector_name", collector.Name(),
+			"err", err,
+		)
+
+		var cerr *tmux.CommandError
+		if errors.As(err, &cerr) {
+			c.commandErrors.WithLabelValues(cerr.Command).Inc()
+		}
+	}
+
+	ch <- prometheus.MustNewConstMetric(c.success, prometheus.GaugeValue, success, collector.Name())
+	ch <- prometheus.MustNewConstMetric(c.duration, prometheus.GaugeValue, elapsed, collector.Name())
+}
+
 // Collect implements the prometheus.Collector interface.
 func (c *Collector) Collect(ch chan<- prometheus.Metric) {
 	c.mutex.Lock()
@@ -179,15 +230,7 @@ func (c *Collector) Collect(ch chan<- prometheus.Metric) {
 		var wg sync.WaitGroup
 		for _, collector := range c.collectors {
 			wg.Go(func() {
-				if err := collector.Update(c.client, ch); err != nil {
-					c.log.Error(
-						"failed to update",
-						"component", "collector",
-						"collector_name", collector.Name(),
-						"err", err,
-					)
-					c.commandErrors.WithLabelValues(err.Command).Inc()
-				}
+				c.runCollector(collector, ch)
 			})
 		}
 		wg.Wait()

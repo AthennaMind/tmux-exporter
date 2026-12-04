@@ -74,7 +74,7 @@ func (c *sessionCollector) Describe(ch chan<- *prometheus.Desc) {
 	ch <- c.lastAttached
 }
 
-func (c *sessionCollector) Update(client *tmux.Client, ch chan<- prometheus.Metric) *tmux.CommandError {
+func (c *sessionCollector) Update(client *tmux.Client, ch chan<- prometheus.Metric) error {
 	sessions, err := client.ListSessions()
 	if err != nil {
 		return err

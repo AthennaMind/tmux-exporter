@@ -50,8 +50,14 @@ func subcommand(args []string) string {
 }
 
 // newTestCollector scripts tmux with replies. Every list command answers
-// with empty output unless the test overrides it.
+// with empty output unless the test overrides it. The process collector
+// is off, like in production. See newProcessTestCollector.
 func newTestCollector(t *testing.T, replies map[string]reply, opts ...Option) *Collector {
+	t.Helper()
+	return buildTestCollector(t, replies, append(opts, WithoutProcessCollector())...)
+}
+
+func buildTestCollector(t *testing.T, replies map[string]reply, opts ...Option) *Collector {
 	t.Helper()
 	log := slog.New(slog.DiscardHandler)
 

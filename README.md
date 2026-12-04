@@ -6,7 +6,7 @@ Prometheus metrics for your tmux sessions, windows and panes
 ![GitHub Actions Workflow Status](https://img.shields.io/github/actions/workflow/status/AthennaMind/tmux-exporter/ci.yml)
 ![GitHub go.mod Go version (branch)](https://img.shields.io/github/go-mod/go-version/AthennaMind/tmux-exporter/main)
 
-> **Status: early.** Server, session, window, pane and client metrics work today. A process collector is planned. See the [roadmap](#roadmap).
+> **Status: early.** Server, session, window, pane, client and process metrics work. The process collector is Linux only. See the [roadmap](#roadmap).
 
 ## Table of Contents
 
@@ -75,6 +75,8 @@ docker run --rm -p 10064:10064 \
 
 > **Note:** the tmux client in the image talks to the tmux server on the host. Keep their versions close. The binary or the systemd unit is the simpler choice.
 
+> **Note:** with `--exporter.enable-processes` add `--pid=host`. Without it the container can not see the pane processes.
+
 ## Configuration
 
 The exporter follows the usual Prometheus exporter conventions. Configure it with command line flags or environment variables.
@@ -95,6 +97,10 @@ Gathering metrics for specific subsystems can be disabled with the following fla
 - `--exporter.disable-windows` - Disable the scraping of tmux windows. Defaults to `false`.
 - `--exporter.disable-panes` - Disable the scraping of tmux panes. Defaults to `false`.
 - `--exporter.disable-clients` - Disable the scraping of tmux clients. Defaults to `false`.
+
+The process collector is opt in, because it reads every process on the host each scrape:
+
+- `--exporter.enable-processes` - CPU, memory and process count per pane. Linux only. Defaults to `false`.
 
 To disable the exporter metrics itself use the following flag:
 
@@ -125,6 +131,10 @@ Flags:
       --[no-]exporter.disable-clients
                                  Disable the scraping of tmux clients
                                  ($TMUX_EXPORTER_DISABLE_CLIENTS)
+      --[no-]exporter.enable-processes
+                                 Enable CPU, memory and process count per pane.
+                                 Reads every process on the host each scrape.
+                                 Linux only. ($TMUX_EXPORTER_ENABLE_PROCESSES)
       --web.telemetry-path="/metrics"
                                  Path under which to expose metrics.
       --[no-]web.disable-exporter-metrics
@@ -158,7 +168,7 @@ Flags:
 
 ## Roadmap
 
-1. **Process collector, opt in.** CPU, memory and child count per pane from the process tree under the pane pid. Tells a working agent from an idle one.
+1. **Process collector on macOS and the BSDs.** Linux is done.
 2. **Output collector.** Bytes written per pane through tmux control mode. The best "is it alive" signal.
 3. **Agent state, opt in, off by default.** Detects "waiting for input" from the last lines of a pane. Reads terminal content, so it stays off unless enabled.
 4. **Multi socket.** Scrape every tmux server on the host when running as root.
