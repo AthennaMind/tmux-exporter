@@ -95,3 +95,15 @@ make lint
 ```bash
 gitleaks git --redact --verbose .
 ```
+
+### Workflows
+
+- Every action is pinned to a full commit SHA, with the release in a comment: `uses: actions/checkout@<sha> # v4.4.0`. To bump one, take the commit SHA of the new release tag and update both.
+- Tools the workflows download are pinned too: tmux and gitleaks by version and sha256, golangci-lint and goreleaser by version.
+- `permissions` stay read only. A job that needs a write scope sets it on the job, with a comment that says why.
+- Lint workflow changes:
+
+```bash
+docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:latest
+docker run --rm -v "$PWD:/repo:ro" -w /repo ghcr.io/zizmorcore/zizmor:latest --offline .github/workflows
+```
