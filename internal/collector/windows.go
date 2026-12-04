@@ -69,7 +69,7 @@ func (c *windowCollector) Describe(ch chan<- *prometheus.Desc) {
 	ch <- c.alert
 }
 
-func (c *windowCollector) Update(client *tmux.Client, ch chan<- prometheus.Metric) *tmux.CommandError {
+func (c *windowCollector) Update(client *tmux.Client, ch chan<- prometheus.Metric) error {
 	windows, err := client.ListWindows()
 	if err != nil {
 		return err

@@ -16,7 +16,8 @@ type Pane struct {
 	WindowID string
 	// WindowIndex is the window number in Session.
 	WindowIndex int
-	// PID is the pid of the first process in the pane.
+	// PID is the pid of the first process in the pane. Zero when tmux
+	// reports none: tmux 3.8 and later clear it when the pane dies.
 	PID int
 	// Command is the current foreground command, for example "claude".
 	Command string
@@ -88,8 +89,10 @@ func parsePane(line string) (Pane, error) {
 	if p.WindowIndex, err = parseInt("window_index", f[2]); err != nil {
 		return Pane{}, paneErr(p, err)
 	}
-	if p.PID, err = parseInt("pane_pid", f[3]); err != nil {
-		return Pane{}, paneErr(p, err)
+	if f[3] != "" {
+		if p.PID, err = parseInt("pane_pid", f[3]); err != nil {
+			return Pane{}, paneErr(p, err)
+		}
 	}
 	if p.HistoryLines, err = parseInt("history_size", f[4]); err != nil {
 		return Pane{}, paneErr(p, err)

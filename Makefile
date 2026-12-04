@@ -23,6 +23,11 @@ local-run: default
 test:
 	go test ./...
 
+# Runs against a real tmux server. TMUX_BINARY picks the tmux under test,
+# scripts/build-tmux.sh builds any release. See CONTRIBUTING.md.
+test-integration:
+	go test -tags integration -count=1 -race $(GOTESTFLAGS) ./integration/...
+
 clean:
 	gofmt -s -w $(shell find . -type f -name '*.go'| grep -v "/vendor/\|/.git/")
 	go clean

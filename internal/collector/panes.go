@@ -82,7 +82,7 @@ func (c *paneCollector) Describe(ch chan<- *prometheus.Desc) {
 	ch <- c.deadSince
 }
 
-func (c *paneCollector) Update(client *tmux.Client, ch chan<- prometheus.Metric) *tmux.CommandError {
+func (c *paneCollector) Update(client *tmux.Client, ch chan<- prometheus.Metric) error {
 	panes, err := client.ListPanes()
 	if err != nil {
 		return err

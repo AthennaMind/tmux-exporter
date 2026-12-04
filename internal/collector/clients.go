@@ -63,7 +63,7 @@ func (c *clientCollector) Describe(ch chan<- *prometheus.Desc) {
 	ch <- c.lastActivity
 }
 
-func (c *clientCollector) Update(client *tmux.Client, ch chan<- prometheus.Metric) *tmux.CommandError {
+func (c *clientCollector) Update(client *tmux.Client, ch chan<- prometheus.Metric) error {
 	clients, err := client.ListClients()
 	if err != nil {
 		return err

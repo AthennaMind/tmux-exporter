@@ -11,6 +11,8 @@ tmux_server_info | Gauge | version, socket_path | n/a | Information about the tm
 tmux_server_start_time_seconds | Gauge | n/a | n/a | Start time of the tmux server since unix epoch in seconds | n/a |
 tmux_exporter_scrapes_total | Counter | n/a | n/a | Total number of times tmux was scraped for metrics | n/a |
 tmux_exporter_command_errors_total | Counter | command | n/a | Total number of failed tmux commands by sub command | n/a |
+tmux_exporter_collector_success | Gauge | collector | n/a | Did the collector succeed on the last scrape (1 = yes, 0 = no). Absent when tmux was down | n/a |
+tmux_exporter_collector_duration_seconds | Gauge | collector | n/a | Duration of the collector on the last scrape in seconds | n/a |
 
 ### Sessions
 
@@ -91,12 +93,32 @@ tmux_client_info | Gauge | client, session, termname, user, control_mode, read_o
 tmux_client_created_timestamp_seconds | Gauge | client | Clients | Time the client attached since unix epoch in seconds | --exporter.disable-clients |
 tmux_client_last_activity_timestamp_seconds | Gauge | client | Clients | Last input from the client since unix epoch in seconds | --exporter.disable-clients |
 
-### Planned
+### Processes
 
-Not implemented yet. Names and labels may change before the first release.
+Opt in with `--exporter.enable-processes`. Linux only for now. It reads every process on the host each scrape. On a desktop with about 800 processes one scan took about 45 ms. `tmux_exporter_collector_duration_seconds{collector="process"}` shows the cost on your host.
 
-| Metric Name | Type | Labels | Subsystem | Description | Disable Flag |
+Labels match the pane metrics: `session`, `window` and `pane`. Each value sums the pane process and all its descendants. Dead panes are skipped.
+
+- CPU counts each process's own time plus the time of children it already waited for. The counter stays mostly monotonic as subprocesses come and go. It can drop when a child is orphaned and moves to init, and `rate()` then shows a false spike.
+- Resident memory counts pages shared between processes once per process. Good for spotting a runaway agent, not for exact accounting.
+- In a container, run with `--pid=host`. Without it the exporter can not see the pane processes and logs a warning once.
+
+| Metric Name | Type | Labels | Subsystem | Description | Enable Flag |
 | --- | --- | --- | --- | --- | --- |
-tmux_pane_processes | Gauge | session, window, pane | Process | Number of processes in the pane process tree | opt in |
-tmux_pane_cpu_seconds_total | Counter | session, window, pane | Process | CPU time used by the pane process tree | opt in |
-tmux_pane_resident_memory_bytes | Gauge | session, window, pane | Process | Resident memory of the pane process tree | opt in |
+tmux_pane_processes | Gauge | session, window, pane | Processes | Number of processes in the pane process tree | --exporter.enable-processes |
+tmux_pane_cpu_seconds_total | Counter | session, window, pane | Processes | CPU time of the pane process tree in seconds, reaped children included | --exporter.enable-processes |
+tmux_pane_resident_memory_bytes | Gauge | session, window, pane | Processes | Resident memory of the pane process tree in bytes | --exporter.enable-processes |
+
+Example queries:
+
+```yaml
+# CPU cores used per agent, with its command:
+#   rate(tmux_pane_cpu_seconds_total[5m])
+#     * on (session, window, pane) group_left (command) tmux_pane_info
+
+# An agent pane that has done nothing for 30 minutes.
+- alert: TmuxAgentIdle
+  expr: |
+    rate(tmux_pane_cpu_seconds_total[30m]) < 0.001
+      and on (session, window, pane) tmux_pane_info{command=~"claude|codex"}
+```
