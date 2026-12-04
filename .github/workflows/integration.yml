@@ -22,6 +22,11 @@ env:
   GOPROXY: "off"
   GOTOOLCHAIN: local
 
+# One run per ref. A new push to a pull request cancels the old run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   integration:
     name: tmux ${{ matrix.tmux.version }}
@@ -43,10 +48,12 @@ jobs:
       TMUX_SHA256: ${{ matrix.tmux.sha256 }}
     steps:
       - name: Check out code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: "1.27.3"
       - name: Turn off Go telemetry
@@ -66,7 +73,7 @@ jobs:
 
       - name: Cache tmux
         id: cache-tmux
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/tmux/${{ matrix.tmux.version }}
           key: tmux-${{ steps.image.outputs.os }}-${{ runner.arch }}-${{ matrix.tmux.version }}-${{ hashFiles('scripts/build-tmux.sh') }}
