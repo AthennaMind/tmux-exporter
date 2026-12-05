@@ -13,22 +13,31 @@ import (
 // TestCollectors builds one server that exercises every collector and
 // checks the scrape end to end.
 //
-//	work:0  "main"  pane a: sleep, pane b: sh with two sleep children
+//	work:0  "main"  pane a: sleep, output to pipe-pane
+//	                pane b: sh with two sleep children, progress bar at 42%
 //	work:1  "exit"  dead pane, exit status 3
 //	work:2  "kill"  dead pane, killed by SIGKILL
 //	work:3  "bell"  rang the bell
 //	other:0         burned some CPU, then sleeps
 //	other:5         work:0 linked
 //
-// A control mode client is attached to work.
+// A control mode client is attached to work. history-limit is 500 lines.
+// tmux 3.6 and older apply it only to panes created after the change, so
+// pane a may keep the default.
 func TestCollectors(t *testing.T) {
 	s := newServer(t)
 
 	a := s.start("work", "main", "sleep", "3600")
 	s.tmux("set-option", "-g", "remain-on-exit", "on")
+	s.tmux("set-option", "-g", "history-limit", "500")
+	s.tmux("pipe-pane", "-t", a, "cat >/dev/null")
+	s.waitFormat(a, "#{pane_pipe}", "1")
 
-	b := s.split("work:0", "sh", "-c", "sleep 3600 & sleep 3600 & echo ready; wait")
+	b := s.split("work:0", "sh", "-c",
+		`sleep 3600 & sleep 3600 & printf '\033]9;4;1;42\033\\'; echo ready; wait`)
 	s.waitOutput(b, "ready")
+	// tmux 3.6 and older have no progress bar and leave the state empty.
+	progressBar := s.tmux("display-message", "-p", "-t", b, "#{pane_pb_state}") != ""
 
 	exited := s.newWindow("work:1", "exit", "sh", "-c", "exit 3")
 	killed := s.newWindow("work:2", "kill", "sh", "-c", "kill -9 $$")
@@ -95,6 +104,20 @@ func TestCollectors(t *testing.T) {
 	m.expect(t, "tmux_pane_info", labels{"session": "work", "window": "0", "pane": a, "command": "sleep"}, 1)
 	m.expect(t, "tmux_pane_info", labels{"session": "other", "window": "5", "pane": a, "command": "sleep"}, 1)
 	m.value(t, "tmux_pane_history_lines", labels{"session": "work", "pane": a})
+	m.expect(t, "tmux_pane_history_limit_lines", labels{"session": "work", "pane": b}, 500)
+	m.positive(t, "tmux_pane_history_bytes", labels{"session": "work", "pane": a})
+	m.expect(t, "tmux_pane_piped", labels{"session": "work", "pane": a}, 1)
+	m.expect(t, "tmux_pane_piped", labels{"session": "work", "pane": b}, 0)
+	if progressBar {
+		m.expect(t, "tmux_pane_progress_state", labels{"session": "work", "pane": b, "state": "normal"}, 1)
+		m.expect(t, "tmux_pane_progress_state", labels{"session": "work", "pane": b, "state": "hidden"}, 0)
+		m.expect(t, "tmux_pane_progress_state", labels{"session": "work", "pane": a, "state": "hidden"}, 1)
+		m.expect(t, "tmux_pane_progress_ratio", labels{"session": "work", "pane": b}, 0.42)
+		m.absent(t, "tmux_pane_progress_ratio", labels{"pane": a})
+	} else {
+		m.absent(t, "tmux_pane_progress_state", nil)
+		m.absent(t, "tmux_pane_progress_ratio", nil)
+	}
 	m.expect(t, "tmux_pane_dead", labels{"session": "work", "pane": a}, 0)
 	m.absent(t, "tmux_pane_dead_timestamp_seconds", labels{"pane": a})
 

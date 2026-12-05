@@ -23,6 +23,24 @@ type Pane struct {
 	Command string
 	// HistoryLines is the number of lines in the scrollback.
 	HistoryLines int
+	// HistoryLimit is the most lines the scrollback keeps, from the
+	// history-limit option. tmux 3.6 and older apply a change only to
+	// panes created after it.
+	HistoryLimit int
+	// HistoryBytes is the memory tmux uses for the scrollback and the
+	// visible screen of the pane, as tmux counts it.
+	HistoryBytes int
+	// Piped is true when pipe-pane sends the pane output to a command.
+	Piped bool
+
+	// ProgressState is the progress bar state the application set with
+	// the OSC 9;4 escape sequence, usually one of the Progress constants.
+	// Empty on tmux without progress bar support.
+	ProgressState string
+	// Progress is the progress bar percentage, 0 to 100. tmux keeps the
+	// last value when the state changes, so it only means something in
+	// the normal, error and paused states.
+	Progress OptionalInt
 
 	// Dead is true when the pane process exited and remain-on-exit kept
 	// the pane open.
@@ -35,22 +53,37 @@ type Pane struct {
 	DeadSince time.Time
 }
 
+// Progress bar states as tmux reports them in pane_pb_state.
+const (
+	ProgressHidden        = "hidden"
+	ProgressNormal        = "normal"
+	ProgressError         = "error"
+	ProgressIndeterminate = "indeterminate"
+	ProgressPaused        = "paused"
+)
+
 // session_name and pane_current_command are free text, so they go last.
+// pane_pb_state is a fixed word set by tmux, not by the application.
 var panesFormat = formatOf(
 	"pane_id",
 	"window_id",
 	"window_index",
 	"pane_pid",
 	"history_size",
+	"history_limit",
+	"history_bytes",
 	"pane_dead",
 	"pane_dead_status",
 	"pane_dead_signal",
 	"pane_dead_time",
+	"pane_pipe",
+	"pane_pb_state",
+	"pane_pb_progress",
 	"session_name",
 	"pane_current_command",
 )
 
-const paneFields = 11
+const paneFields = 16
 
 // ListPanes returns every pane of every session.
 func (c *Client) ListPanes() ([]Pane, *CommandError) {
@@ -85,7 +118,7 @@ func parsePane(line string) (Pane, error) {
 		return Pane{}, err
 	}
 
-	p := Pane{ID: f[0], WindowID: f[1], Session: f[9], Command: f[10]}
+	p := Pane{ID: f[0], WindowID: f[1], Session: f[14], Command: f[15], ProgressState: f[12]}
 	if p.WindowIndex, err = parseInt("window_index", f[2]); err != nil {
 		return Pane{}, paneErr(p, err)
 	}
@@ -97,16 +130,28 @@ func parsePane(line string) (Pane, error) {
 	if p.HistoryLines, err = parseInt("history_size", f[4]); err != nil {
 		return Pane{}, paneErr(p, err)
 	}
-	if p.Dead, err = parseFlag("pane_dead", f[5]); err != nil {
+	if p.HistoryLimit, err = parseInt("history_limit", f[5]); err != nil {
 		return Pane{}, paneErr(p, err)
 	}
-	if p.ExitStatus, err = parseOptionalInt("pane_dead_status", f[6]); err != nil {
+	if p.HistoryBytes, err = parseInt("history_bytes", f[6]); err != nil {
 		return Pane{}, paneErr(p, err)
 	}
-	if p.ExitSignal, err = parseOptionalInt("pane_dead_signal", f[7]); err != nil {
+	if p.Dead, err = parseFlag("pane_dead", f[7]); err != nil {
 		return Pane{}, paneErr(p, err)
 	}
-	if p.DeadSince, err = parseUnix("pane_dead_time", f[8]); err != nil {
+	if p.ExitStatus, err = parseOptionalInt("pane_dead_status", f[8]); err != nil {
+		return Pane{}, paneErr(p, err)
+	}
+	if p.ExitSignal, err = parseOptionalInt("pane_dead_signal", f[9]); err != nil {
+		return Pane{}, paneErr(p, err)
+	}
+	if p.DeadSince, err = parseUnix("pane_dead_time", f[10]); err != nil {
+		return Pane{}, paneErr(p, err)
+	}
+	if p.Piped, err = parseFlag("pane_pipe", f[11]); err != nil {
+		return Pane{}, paneErr(p, err)
+	}
+	if p.Progress, err = parseOptionalInt("pane_pb_progress", f[13]); err != nil {
 		return Pane{}, paneErr(p, err)
 	}
 	return p, nil

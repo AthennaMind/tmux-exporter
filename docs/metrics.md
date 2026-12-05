@@ -56,11 +56,20 @@ Labels are `session` (name), `window` (index) and `pane` (stable id like `%3`). 
 
 Dead pane metrics need `remain-on-exit` on. Without it tmux closes the pane when its process exits and there is nothing left to report.
 
+tmux 3.6 and older apply a `history-limit` change only to panes created after it. Newer tmux also trims the scrollback of existing panes.
+
+Applications set the progress bar with the OSC 9;4 escape sequence, for example `printf '\033]9;4;1;42\033\\'` for 42%. tmux 3.6 and older have no progress bar, so both progress metrics are absent there.
+
 | Metric Name | Type | Labels | Subsystem | Description | Disable Flag |
 | --- | --- | --- | --- | --- | --- |
 tmux_panes | Gauge | n/a | Panes | Number of tmux panes. A pane in a linked window counts once | --exporter.disable-panes |
 tmux_pane_info | Gauge | session, window, pane, command | Panes | Pane and its current foreground command. Value is always 1 | --exporter.disable-panes |
 tmux_pane_history_lines | Gauge | session, window, pane | Panes | Number of lines in the pane scrollback | --exporter.disable-panes |
+tmux_pane_history_limit_lines | Gauge | session, window, pane | Panes | Most lines the pane scrollback keeps, from the history-limit option | --exporter.disable-panes |
+tmux_pane_history_bytes | Gauge | session, window, pane | Panes | Memory tmux uses for the pane scrollback and visible screen in bytes | --exporter.disable-panes |
+tmux_pane_piped | Gauge | session, window, pane | Panes | Pane output goes to a pipe-pane command (1 = yes, 0 = no) | --exporter.disable-panes |
+tmux_pane_progress_state | Gauge | session, window, pane, state | Panes | Progress bar state by state: hidden, normal, error, indeterminate, paused (1 = current, 0 = not). Absent on tmux 3.6 and older | --exporter.disable-panes |
+tmux_pane_progress_ratio | Gauge | session, window, pane | Panes | Progress bar progress from 0 to 1. Absent when the bar is hidden or indeterminate | --exporter.disable-panes |
 tmux_pane_dead | Gauge | session, window, pane | Panes | Pane process exited and remain-on-exit kept the pane (1 = dead, 0 = running) | --exporter.disable-panes |
 tmux_pane_exit_status | Gauge | session, window, pane | Panes | Exit status of a dead pane. Absent when running or killed by a signal | --exporter.disable-panes |
 tmux_pane_exit_signal | Gauge | session, window, pane | Panes | Signal that killed a dead pane. Absent when running or exited normally | --exporter.disable-panes |
@@ -80,6 +89,20 @@ Example queries and alerts:
 # Something rang the bell, for example an agent waiting for input.
 - alert: TmuxWindowBell
   expr: tmux_window_alert{type="bell"} == 1
+
+# Scrollback memory of the whole server. max by (pane) counts a pane in a
+# linked window once.
+#   sum(max by (pane) (tmux_pane_history_bytes))
+
+# How full each scrollback is, from 0 to 1.
+#   tmux_pane_history_lines / tmux_pane_history_limit_lines
+
+# An application put its progress bar in the error state.
+- alert: TmuxPaneProgressError
+  expr: tmux_pane_progress_state{state="error"} == 1
+# pipe-pane logging stopped for a pane in session work.
+- alert: TmuxPaneNotPiped
+  expr: tmux_pane_piped{session="work"} == 0
 ```
 
 ### Clients
