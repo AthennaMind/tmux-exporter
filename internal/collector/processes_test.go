@@ -31,10 +31,10 @@ func newProcessTestCollector(t *testing.T, replies map[string]reply, scan func()
 // Pane %0 runs bash (pid 100) with claude (101) under it. Pane %1 (pid 200)
 // sits in a window linked into "work" and "other". Pane %2 is dead and its
 // old pid 300 now belongs to an unrelated process.
-const processPanes = "%0\t@0\t0\t100\t0\t0\t\t\t\twork\tclaude\n" +
-	"%1\t@1\t1\t200\t0\t0\t\t\t\twork\tvim\n" +
-	"%2\t@2\t2\t300\t0\t1\t0\t\t1796304231\twork\tsh\n" +
-	"%1\t@1\t5\t200\t0\t0\t\t\t\tother\tvim\n"
+const processPanes = "%0\t@0\t0\t100\t0\t2000\t960\t0\t\t\t\t0\thidden\t0\twork\tclaude\n" +
+	"%1\t@1\t1\t200\t0\t2000\t960\t0\t\t\t\t0\thidden\t0\twork\tvim\n" +
+	"%2\t@2\t2\t300\t0\t2000\t960\t1\t0\t\t1796304231\t0\thidden\t0\twork\tsh\n" +
+	"%1\t@1\t5\t200\t0\t2000\t960\t0\t\t\t\t0\thidden\t0\tother\tvim\n"
 
 func processSnapshot() (*proctree.Snapshot, error) {
 	return proctree.NewSnapshot([]proctree.Proc{
@@ -75,8 +75,8 @@ func TestCollectProcessesNoLivePanes(t *testing.T) {
 	c := newProcessTestCollector(t, map[string]reply{
 		"display-message": {stdout: serverInfoOut},
 		// %3 is dead the tmux 3.8 way, without a pid.
-		"list-panes": {stdout: "%2\t@2\t2\t300\t0\t1\t0\t\t1796304231\twork\tsh\n" +
-			"%3\t@3\t3\t\t1\t1\t3\t\t1796418657\twork\tsh\n"},
+		"list-panes": {stdout: "%2\t@2\t2\t300\t0\t2000\t960\t1\t0\t\t1796304231\t0\thidden\t0\twork\tsh\n" +
+			"%3\t@3\t3\t\t1\t2000\t960\t1\t3\t\t1796418657\t0\thidden\t0\twork\tsh\n"},
 	}, func() (*proctree.Snapshot, error) {
 		scanned = true
 		return processSnapshot()

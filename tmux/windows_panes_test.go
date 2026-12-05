@@ -57,14 +57,15 @@ func TestListWindowsMalformed(t *testing.T) {
 }
 
 func TestListPanes(t *testing.T) {
-	// Real list-panes -a output from tmux 3.7c with remain-on-exit on:
-	// a live shell, a pane that exited 3, one that exited 0, one killed
-	// by SIGTERM, and a command name with spaces.
-	out := "%0\t@0\t0\t860241\t120\t0\t\t\t\twork\tbash\n" +
-		"%1\t@1\t1\t860254\t1\t1\t3\t\t1796304231\twork\tsh\n" +
-		"%2\t@2\t2\t860256\t0\t1\t0\t\t1796304231\twork\tsh\n" +
-		"%3\t@3\t3\t860259\t0\t1\t\t15\t1796304232\twork\tsh\n" +
-		"%4\t@4\t4\t860260\t0\t0\t\t\t\twork\tmy tool\n"
+	// Real list-panes -a output from tmux 3.7c with remain-on-exit on: a
+	// live pane with scrollback, a pane that exited 3, one that exited 0,
+	// one killed by SIGTERM, and an agent with a progress bar at 42% whose
+	// output goes to pipe-pane.
+	out := "%0\t@0\t0\t1656188\t117\t2000\t19640\t0\t\t\t\t0\thidden\t0\twork\tsleep\n" +
+		"%1\t@1\t1\t1656192\t1\t2000\t1400\t1\t3\t\t1796466321\t0\thidden\t0\twork\tsh\n" +
+		"%2\t@2\t2\t1656194\t1\t2000\t1400\t1\t0\t\t1796466321\t0\thidden\t0\twork\tsh\n" +
+		"%3\t@3\t3\t1656196\t1\t2000\t1400\t1\t\t15\t1796466321\t0\thidden\t0\twork\tsh\n" +
+		"%4\t@4\t4\t1656198\t0\t2000\t960\t0\t\t\t\t1\tnormal\t42\twork\tagent\n"
 
 	f := &fakeRun{stdout: out}
 	c := newTestClient(t, Config{}, f)
@@ -74,16 +75,23 @@ func TestListPanes(t *testing.T) {
 		t.Fatalf("ListPanes: %v", err)
 	}
 
-	dead := time.Unix(1796304231, 0)
+	dead := time.Unix(1796466321, 0)
+	hidden := OptionalInt{Value: 0, Valid: true}
 	want := []Pane{
-		{ID: "%0", WindowID: "@0", WindowIndex: 0, PID: 860241, HistoryLines: 120, Session: "work", Command: "bash"},
-		{ID: "%1", WindowID: "@1", WindowIndex: 1, PID: 860254, HistoryLines: 1, Session: "work", Command: "sh",
+		{ID: "%0", WindowID: "@0", WindowIndex: 0, PID: 1656188, Session: "work", Command: "sleep",
+			HistoryLines: 117, HistoryLimit: 2000, HistoryBytes: 19640, ProgressState: ProgressHidden, Progress: hidden},
+		{ID: "%1", WindowID: "@1", WindowIndex: 1, PID: 1656192, Session: "work", Command: "sh",
+			HistoryLines: 1, HistoryLimit: 2000, HistoryBytes: 1400, ProgressState: ProgressHidden, Progress: hidden,
 			Dead: true, ExitStatus: OptionalInt{Value: 3, Valid: true}, DeadSince: dead},
-		{ID: "%2", WindowID: "@2", WindowIndex: 2, PID: 860256, Session: "work", Command: "sh",
+		{ID: "%2", WindowID: "@2", WindowIndex: 2, PID: 1656194, Session: "work", Command: "sh",
+			HistoryLines: 1, HistoryLimit: 2000, HistoryBytes: 1400, ProgressState: ProgressHidden, Progress: hidden,
 			Dead: true, ExitStatus: OptionalInt{Value: 0, Valid: true}, DeadSince: dead},
-		{ID: "%3", WindowID: "@3", WindowIndex: 3, PID: 860259, Session: "work", Command: "sh",
-			Dead: true, ExitSignal: OptionalInt{Value: 15, Valid: true}, DeadSince: time.Unix(1796304232, 0)},
-		{ID: "%4", WindowID: "@4", WindowIndex: 4, PID: 860260, Session: "work", Command: "my tool"},
+		{ID: "%3", WindowID: "@3", WindowIndex: 3, PID: 1656196, Session: "work", Command: "sh",
+			HistoryLines: 1, HistoryLimit: 2000, HistoryBytes: 1400, ProgressState: ProgressHidden, Progress: hidden,
+			Dead: true, ExitSignal: OptionalInt{Value: 15, Valid: true}, DeadSince: dead},
+		{ID: "%4", WindowID: "@4", WindowIndex: 4, PID: 1656198, Session: "work", Command: "agent",
+			HistoryLimit: 2000, HistoryBytes: 960, Piped: true,
+			ProgressState: ProgressNormal, Progress: OptionalInt{Value: 42, Valid: true}},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("ListPanes =\n%+v\nwant\n%+v", got, want)
@@ -96,9 +104,9 @@ func TestListPanes(t *testing.T) {
 func TestListPanesDeadWithoutPID(t *testing.T) {
 	// Real list-panes -a output from tmux 3.8 with remain-on-exit on. It
 	// clears pane_pid when the pane dies.
-	out := "%0\t@0\t0\t10937\t0\t0\t\t\t\twork\tsleep\n" +
-		"%1\t@1\t1\t\t1\t1\t3\t\t1796418657\twork\tsh\n" +
-		"%2\t@2\t2\t\t1\t1\t\t15\t1796418657\twork\tsh\n"
+	out := "%0\t@0\t0\t1653648\t0\t2000\t960\t0\t\t\t\t0\thidden\t0\twork\tsleep\n" +
+		"%1\t@1\t1\t\t1\t2000\t1400\t1\t3\t\t1796466282\t0\thidden\t0\twork\tsh\n" +
+		"%2\t@2\t2\t\t1\t2000\t1400\t1\t\t15\t1796466282\t0\thidden\t0\twork\tsh\n"
 
 	c := newTestClient(t, Config{}, &fakeRun{stdout: out})
 
@@ -107,12 +115,16 @@ func TestListPanesDeadWithoutPID(t *testing.T) {
 		t.Fatalf("ListPanes: %v", err)
 	}
 
-	dead := time.Unix(1796418657, 0)
+	dead := time.Unix(1796466282, 0)
+	hidden := OptionalInt{Value: 0, Valid: true}
 	want := []Pane{
-		{ID: "%0", WindowID: "@0", WindowIndex: 0, PID: 10937, Session: "work", Command: "sleep"},
-		{ID: "%1", WindowID: "@1", WindowIndex: 1, HistoryLines: 1, Session: "work", Command: "sh",
+		{ID: "%0", WindowID: "@0", WindowIndex: 0, PID: 1653648, Session: "work", Command: "sleep",
+			HistoryLimit: 2000, HistoryBytes: 960, ProgressState: ProgressHidden, Progress: hidden},
+		{ID: "%1", WindowID: "@1", WindowIndex: 1, Session: "work", Command: "sh",
+			HistoryLines: 1, HistoryLimit: 2000, HistoryBytes: 1400, ProgressState: ProgressHidden, Progress: hidden,
 			Dead: true, ExitStatus: OptionalInt{Value: 3, Valid: true}, DeadSince: dead},
-		{ID: "%2", WindowID: "@2", WindowIndex: 2, HistoryLines: 1, Session: "work", Command: "sh",
+		{ID: "%2", WindowID: "@2", WindowIndex: 2, Session: "work", Command: "sh",
+			HistoryLines: 1, HistoryLimit: 2000, HistoryBytes: 1400, ProgressState: ProgressHidden, Progress: hidden,
 			Dead: true, ExitSignal: OptionalInt{Value: 15, Valid: true}, DeadSince: dead},
 	}
 	if !slices.Equal(got, want) {
@@ -120,8 +132,39 @@ func TestListPanesDeadWithoutPID(t *testing.T) {
 	}
 }
 
+func TestListPanesWithoutProgressBar(t *testing.T) {
+	// Real list-panes -a output from tmux 3.6b, the same panes as in
+	// TestListPanes. It has no progress bar and leaves both fields empty.
+	out := "%0\t@0\t0\t1656338\t117\t2000\t19640\t0\t\t\t\t0\t\t\twork\tsleep\n" +
+		"%1\t@1\t1\t1656342\t1\t2000\t1400\t1\t3\t\t1796466322\t0\t\t\twork\tsh\n" +
+		"%2\t@2\t2\t1656344\t1\t2000\t1400\t1\t0\t\t1796466322\t0\t\t\twork\tsh\n" +
+		"%3\t@3\t3\t1656346\t1\t2000\t1400\t1\t\t15\t1796466322\t0\t\t\twork\tsh\n" +
+		"%4\t@4\t4\t1656348\t0\t2000\t960\t0\t\t\t\t1\t\t\twork\tagent\n"
+
+	c := newTestClient(t, Config{}, &fakeRun{stdout: out})
+
+	got, err := c.ListPanes()
+	if err != nil {
+		t.Fatalf("ListPanes: %v", err)
+	}
+	if len(got) != 5 {
+		t.Fatalf("got %d panes, want 5", len(got))
+	}
+	for _, p := range got {
+		if p.ProgressState != "" || p.Progress.Valid {
+			t.Errorf("pane %s: progress %q %+v, want unset", p.ID, p.ProgressState, p.Progress)
+		}
+	}
+	if p := got[0]; p.HistoryLines != 117 || p.HistoryLimit != 2000 || p.HistoryBytes != 19640 {
+		t.Errorf("pane %%0 history = %d lines, %d limit, %d bytes", p.HistoryLines, p.HistoryLimit, p.HistoryBytes)
+	}
+	if p := got[4]; !p.Piped || p.Command != "agent" {
+		t.Errorf("pane %%4 = %+v, want piped agent", p)
+	}
+}
+
 func TestListPanesCommandKeepsSeparator(t *testing.T) {
-	out := "%0\t@0\t0\t1\t0\t0\t\t\t\twork\todd\tcmd\n"
+	out := "%0\t@0\t0\t1\t0\t2000\t960\t0\t\t\t\t0\thidden\t0\twork\todd\tcmd\n"
 	c := newTestClient(t, Config{}, &fakeRun{stdout: out})
 
 	got, err := c.ListPanes()
@@ -136,13 +179,17 @@ func TestListPanesCommandKeepsSeparator(t *testing.T) {
 func TestListPanesMalformed(t *testing.T) {
 	for _, out := range []string{
 		"%0\t@0\t0\n",
-		"%0\t@0\tx\t1\t0\t0\t\t\t\ts\tc\n",
-		"%0\t@0\t0\tx\t0\t0\t\t\t\ts\tc\n",
-		"%0\t@0\t0\t1\tx\t0\t\t\t\ts\tc\n",
-		"%0\t@0\t0\t1\t0\t2\t\t\t\ts\tc\n",
-		"%0\t@0\t0\t1\t0\t1\tx\t\t1\ts\tc\n",
-		"%0\t@0\t0\t1\t0\t1\t\tx\t1\ts\tc\n",
-		"%0\t@0\t0\t1\t0\t1\t\t\tx\ts\tc\n",
+		"%0\t@0\tx\t1\t0\t2000\t960\t0\t\t\t\t0\thidden\t0\ts\tc\n",
+		"%0\t@0\t0\tx\t0\t2000\t960\t0\t\t\t\t0\thidden\t0\ts\tc\n",
+		"%0\t@0\t0\t1\tx\t2000\t960\t0\t\t\t\t0\thidden\t0\ts\tc\n",
+		"%0\t@0\t0\t1\t0\tx\t960\t0\t\t\t\t0\thidden\t0\ts\tc\n",
+		"%0\t@0\t0\t1\t0\t2000\tx\t0\t\t\t\t0\thidden\t0\ts\tc\n",
+		"%0\t@0\t0\t1\t0\t2000\t960\t2\t\t\t\t0\thidden\t0\ts\tc\n",
+		"%0\t@0\t0\t1\t0\t2000\t960\t1\tx\t\t1\t0\thidden\t0\ts\tc\n",
+		"%0\t@0\t0\t1\t0\t2000\t960\t1\t\tx\t1\t0\thidden\t0\ts\tc\n",
+		"%0\t@0\t0\t1\t0\t2000\t960\t1\t\t\tx\t0\thidden\t0\ts\tc\n",
+		"%0\t@0\t0\t1\t0\t2000\t960\t0\t\t\t\tx\thidden\t0\ts\tc\n",
+		"%0\t@0\t0\t1\t0\t2000\t960\t0\t\t\t\t0\tnormal\tx\ts\tc\n",
 	} {
 		c := newTestClient(t, Config{}, &fakeRun{stdout: out})
 		_, err := c.ListPanes()

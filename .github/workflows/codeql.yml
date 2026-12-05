@@ -26,15 +26,11 @@ concurrency:
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
-    # Code scanning on private repos needs GitHub Code Security, which the
-    # org does not have. Set the repo variable CODEQL_ENABLED=true once the
-    # repo is public.
-    if: vars.CODEQL_ENABLED == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 360
     permissions:
-      # CodeQL runs only once the repo is public, so no packages: read
-      # (private CodeQL packs) and no actions: read (private repos).
+      # The repo is public, so no packages: read (private CodeQL packs)
+      # and no actions: read (private repos).
       security-events: write # upload the analysis
       contents: read
 

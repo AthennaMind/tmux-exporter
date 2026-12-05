@@ -56,14 +56,15 @@ tmux_window_alert{session="work",type="silence",window="1"} 0
 
 func TestCollectPanes(t *testing.T) {
 	// %1 sits in window @1, linked into "work" and "other". %2 exited 3,
-	// %3 was killed by SIGTERM. Both stay because of remain-on-exit.
+	// %3 was killed by SIGTERM. Both stay because of remain-on-exit. %0
+	// sends its output to pipe-pane.
 	c := newTestCollector(t, map[string]reply{
 		"display-message": {stdout: serverInfoOut},
-		"list-panes": {stdout: "%0\t@0\t0\t100\t120\t0\t\t\t\twork\tvim\n" +
-			"%1\t@1\t1\t101\t5\t0\t\t\t\twork\tclaude\n" +
-			"%2\t@1\t1\t102\t0\t1\t3\t\t1796304231\twork\tsh\n" +
-			"%3\t@2\t2\t103\t0\t1\t\t15\t1796304232\twork\tsh\n" +
-			"%1\t@1\t5\t101\t5\t0\t\t\t\tother\tclaude\n"},
+		"list-panes": {stdout: "%0\t@0\t0\t100\t120\t2000\t19640\t0\t\t\t\t1\thidden\t0\twork\tvim\n" +
+			"%1\t@1\t1\t101\t5\t2000\t1400\t0\t\t\t\t0\thidden\t0\twork\tclaude\n" +
+			"%2\t@1\t1\t102\t0\t2000\t960\t1\t3\t\t1796304231\t0\thidden\t0\twork\tsh\n" +
+			"%3\t@2\t2\t103\t0\t2000\t960\t1\t\t15\t1796304232\t0\thidden\t0\twork\tsh\n" +
+			"%1\t@1\t5\t101\t5\t2000\t1400\t0\t\t\t\t0\thidden\t0\tother\tclaude\n"},
 	})
 
 	compare(t, c, `
@@ -84,6 +85,27 @@ tmux_pane_history_lines{pane="%1",session="other",window="5"} 5
 tmux_pane_history_lines{pane="%1",session="work",window="1"} 5
 tmux_pane_history_lines{pane="%2",session="work",window="1"} 0
 tmux_pane_history_lines{pane="%3",session="work",window="2"} 0
+# HELP tmux_pane_history_limit_lines Most lines the pane scrollback keeps, from the history-limit option.
+# TYPE tmux_pane_history_limit_lines gauge
+tmux_pane_history_limit_lines{pane="%0",session="work",window="0"} 2000
+tmux_pane_history_limit_lines{pane="%1",session="other",window="5"} 2000
+tmux_pane_history_limit_lines{pane="%1",session="work",window="1"} 2000
+tmux_pane_history_limit_lines{pane="%2",session="work",window="1"} 2000
+tmux_pane_history_limit_lines{pane="%3",session="work",window="2"} 2000
+# HELP tmux_pane_history_bytes Memory tmux uses for the pane scrollback and visible screen in bytes.
+# TYPE tmux_pane_history_bytes gauge
+tmux_pane_history_bytes{pane="%0",session="work",window="0"} 19640
+tmux_pane_history_bytes{pane="%1",session="other",window="5"} 1400
+tmux_pane_history_bytes{pane="%1",session="work",window="1"} 1400
+tmux_pane_history_bytes{pane="%2",session="work",window="1"} 960
+tmux_pane_history_bytes{pane="%3",session="work",window="2"} 960
+# HELP tmux_pane_piped Pane output goes to a pipe-pane command (1 = yes, 0 = no).
+# TYPE tmux_pane_piped gauge
+tmux_pane_piped{pane="%0",session="work",window="0"} 1
+tmux_pane_piped{pane="%1",session="other",window="5"} 0
+tmux_pane_piped{pane="%1",session="work",window="1"} 0
+tmux_pane_piped{pane="%2",session="work",window="1"} 0
+tmux_pane_piped{pane="%3",session="work",window="2"} 0
 # HELP tmux_pane_dead Pane process exited and remain-on-exit kept the pane (1 = dead, 0 = running).
 # TYPE tmux_pane_dead gauge
 tmux_pane_dead{pane="%0",session="work",window="0"} 0
@@ -105,11 +127,58 @@ tmux_pane_dead_timestamp_seconds{pane="%3",session="work",window="2"} 1.79630423
 		"tmux_panes",
 		"tmux_pane_info",
 		"tmux_pane_history_lines",
+		"tmux_pane_history_limit_lines",
+		"tmux_pane_history_bytes",
+		"tmux_pane_piped",
 		"tmux_pane_dead",
 		"tmux_pane_exit_status",
 		"tmux_pane_exit_signal",
 		"tmux_pane_dead_timestamp_seconds",
 	)
+}
+
+func TestCollectPanesProgress(t *testing.T) {
+	// %0 is at 42%. %1 failed at 80%. %2 turned indeterminate and tmux
+	// kept its old 30%. %3 runs on tmux without a progress bar. %4 has a
+	// state this exporter does not know yet.
+	c := newTestCollector(t, map[string]reply{
+		"display-message": {stdout: serverInfoOut},
+		"list-panes": {stdout: "%0\t@0\t0\t100\t0\t2000\t960\t0\t\t\t\t0\tnormal\t42\twork\tclaude\n" +
+			"%1\t@1\t1\t101\t0\t2000\t960\t0\t\t\t\t0\terror\t80\twork\tclaude\n" +
+			"%2\t@2\t2\t102\t0\t2000\t960\t0\t\t\t\t0\tindeterminate\t30\twork\tclaude\n" +
+			"%3\t@3\t3\t103\t0\t2000\t960\t0\t\t\t\t0\t\t\twork\tclaude\n" +
+			"%4\t@4\t4\t104\t0\t2000\t960\t0\t\t\t\t0\tblinking\t5\twork\tclaude\n"},
+	})
+
+	compare(t, c, `
+# HELP tmux_pane_progress_state Progress bar state the application set with OSC 9;4: hidden, normal, error, indeterminate or paused (1 = current, 0 = not). Absent on tmux without progress bar support.
+# TYPE tmux_pane_progress_state gauge
+tmux_pane_progress_state{pane="%0",session="work",state="error",window="0"} 0
+tmux_pane_progress_state{pane="%0",session="work",state="hidden",window="0"} 0
+tmux_pane_progress_state{pane="%0",session="work",state="indeterminate",window="0"} 0
+tmux_pane_progress_state{pane="%0",session="work",state="normal",window="0"} 1
+tmux_pane_progress_state{pane="%0",session="work",state="paused",window="0"} 0
+tmux_pane_progress_state{pane="%1",session="work",state="error",window="1"} 1
+tmux_pane_progress_state{pane="%1",session="work",state="hidden",window="1"} 0
+tmux_pane_progress_state{pane="%1",session="work",state="indeterminate",window="1"} 0
+tmux_pane_progress_state{pane="%1",session="work",state="normal",window="1"} 0
+tmux_pane_progress_state{pane="%1",session="work",state="paused",window="1"} 0
+tmux_pane_progress_state{pane="%2",session="work",state="error",window="2"} 0
+tmux_pane_progress_state{pane="%2",session="work",state="hidden",window="2"} 0
+tmux_pane_progress_state{pane="%2",session="work",state="indeterminate",window="2"} 1
+tmux_pane_progress_state{pane="%2",session="work",state="normal",window="2"} 0
+tmux_pane_progress_state{pane="%2",session="work",state="paused",window="2"} 0
+tmux_pane_progress_state{pane="%4",session="work",state="blinking",window="4"} 1
+tmux_pane_progress_state{pane="%4",session="work",state="error",window="4"} 0
+tmux_pane_progress_state{pane="%4",session="work",state="hidden",window="4"} 0
+tmux_pane_progress_state{pane="%4",session="work",state="indeterminate",window="4"} 0
+tmux_pane_progress_state{pane="%4",session="work",state="normal",window="4"} 0
+tmux_pane_progress_state{pane="%4",session="work",state="paused",window="4"} 0
+# HELP tmux_pane_progress_ratio Progress bar progress from 0 to 1. Absent when the bar is hidden or indeterminate.
+# TYPE tmux_pane_progress_ratio gauge
+tmux_pane_progress_ratio{pane="%0",session="work",window="0"} 0.42
+tmux_pane_progress_ratio{pane="%1",session="work",window="1"} 0.8
+`, "tmux_pane_progress_state", "tmux_pane_progress_ratio")
 }
 
 func TestCollectPanesError(t *testing.T) {

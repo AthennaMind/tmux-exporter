@@ -17,13 +17,28 @@ type paneCollector struct {
 	log       *slog.Logger
 	subsystem string
 
-	panes        *prometheus.Desc
-	info         *prometheus.Desc
-	historyLines *prometheus.Desc
-	dead         *prometheus.Desc
-	exitStatus   *prometheus.Desc
-	exitSignal   *prometheus.Desc
-	deadSince    *prometheus.Desc
+	panes         *prometheus.Desc
+	info          *prometheus.Desc
+	historyLines  *prometheus.Desc
+	historyLimit  *prometheus.Desc
+	historyBytes  *prometheus.Desc
+	piped         *prometheus.Desc
+	progressState *prometheus.Desc
+	progress      *prometheus.Desc
+	dead          *prometheus.Desc
+	exitStatus    *prometheus.Desc
+	exitSignal    *prometheus.Desc
+	deadSince     *prometheus.Desc
+}
+
+// progressStates are the progress bar states tmux knows. Every pane
+// reports all of them, so a state change never starts a new series.
+var progressStates = []string{
+	tmux.ProgressHidden,
+	tmux.ProgressNormal,
+	tmux.ProgressError,
+	tmux.ProgressIndeterminate,
+	tmux.ProgressPaused,
 }
 
 func init() {
@@ -54,6 +69,26 @@ func (c *paneCollector) Register(namespace string, log *slog.Logger) {
 		"Number of lines in the pane scrollback.",
 		labels,
 	)
+	c.historyLimit = buildPrometheusDesc(c.subsystem, "history_limit_lines",
+		"Most lines the pane scrollback keeps, from the history-limit option.",
+		labels,
+	)
+	c.historyBytes = buildPrometheusDesc(c.subsystem, "history_bytes",
+		"Memory tmux uses for the pane scrollback and visible screen in bytes.",
+		labels,
+	)
+	c.piped = buildPrometheusDesc(c.subsystem, "piped",
+		"Pane output goes to a pipe-pane command (1 = yes, 0 = no).",
+		labels,
+	)
+	c.progressState = buildPrometheusDesc(c.subsystem, "progress_state",
+		"Progress bar state the application set with OSC 9;4: hidden, normal, error, indeterminate or paused (1 = current, 0 = not). Absent on tmux without progress bar support.",
+		append(labels, "state"),
+	)
+	c.progress = buildPrometheusDesc(c.subsystem, "progress_ratio",
+		"Progress bar progress from 0 to 1. Absent when the bar is hidden or indeterminate.",
+		labels,
+	)
 	c.dead = buildPrometheusDesc(c.subsystem, "dead",
 		"Pane process exited and remain-on-exit kept the pane (1 = dead, 0 = running).",
 		labels,
@@ -76,6 +111,11 @@ func (c *paneCollector) Describe(ch chan<- *prometheus.Desc) {
 	ch <- c.panes
 	ch <- c.info
 	ch <- c.historyLines
+	ch <- c.historyLimit
+	ch <- c.historyBytes
+	ch <- c.piped
+	ch <- c.progressState
+	ch <- c.progress
 	ch <- c.dead
 	ch <- c.exitStatus
 	ch <- c.exitSignal
@@ -108,6 +148,10 @@ func (c *paneCollector) Update(client *tmux.Client, ch chan<- prometheus.Metric)
 
 		ch <- prometheus.MustNewConstMetric(c.info, prometheus.GaugeValue, 1, append(lv, p.Command)...)
 		ch <- prometheus.MustNewConstMetric(c.historyLines, prometheus.GaugeValue, float64(p.HistoryLines), lv...)
+		ch <- prometheus.MustNewConstMetric(c.historyLimit, prometheus.GaugeValue, float64(p.HistoryLimit), lv...)
+		ch <- prometheus.MustNewConstMetric(c.historyBytes, prometheus.GaugeValue, float64(p.HistoryBytes), lv...)
+		ch <- prometheus.MustNewConstMetric(c.piped, prometheus.GaugeValue, boolToFloat(p.Piped), lv...)
+		c.sendProgress(ch, p, lv)
 		ch <- prometheus.MustNewConstMetric(c.dead, prometheus.GaugeValue, boolToFloat(p.Dead), lv...)
 
 		if !p.Dead {
@@ -124,4 +168,35 @@ func (c *paneCollector) Update(client *tmux.Client, ch chan<- prometheus.Metric)
 
 	ch <- prometheus.MustNewConstMetric(c.panes, prometheus.GaugeValue, float64(len(ids)))
 	return nil
+}
+
+// sendProgress sends the progress bar state and, when it means something,
+// the progress.
+func (c *paneCollector) sendProgress(ch chan<- prometheus.Metric, p tmux.Pane, lv []string) {
+	// Empty on tmux without progress bar support.
+	if p.ProgressState == "" {
+		return
+	}
+
+	known := false
+	for _, state := range progressStates {
+		v := 0.0
+		if state == p.ProgressState {
+			v = 1
+			known = true
+		}
+		ch <- prometheus.MustNewConstMetric(c.progressState, prometheus.GaugeValue, v, append(lv, state)...)
+	}
+	if !known {
+		// A newer tmux may add states. Report them, do not drop them.
+		ch <- prometheus.MustNewConstMetric(c.progressState, prometheus.GaugeValue, 1, append(lv, p.ProgressState)...)
+	}
+
+	// tmux keeps the last progress when the bar turns indeterminate.
+	switch p.ProgressState {
+	case tmux.ProgressNormal, tmux.ProgressError, tmux.ProgressPaused:
+		if p.Progress.Valid {
+			ch <- prometheus.MustNewConstMetric(c.progress, prometheus.GaugeValue, float64(p.Progress.Value)/100, lv...)
+		}
+	}
 }
