@@ -7,8 +7,6 @@ Prometheus metrics for your tmux sessions, windows and panes
 ![Integration](https://img.shields.io/github/actions/workflow/status/AthennaMind/tmux-exporter/integration.yml?label=integration)
 ![GitHub go.mod Go version (branch)](https://img.shields.io/github/go-mod/go-version/AthennaMind/tmux-exporter/main)
 
-> **Status: early.** Server, session, window, pane, client and process metrics work. The process collector is Linux only. See the [roadmap](#roadmap).
-
 ## Table of Contents
 
 - **[About](#about)**
@@ -23,13 +21,12 @@ Prometheus metrics for your tmux sessions, windows and panes
   - **[Exporters](#exporters)**
   - **[Security](#security)**
   - **[All Options](#all-options)**
-- **[Roadmap](#roadmap)**
 
 ## About
 
 tmux runs long lived work. Builds, servers, shells on remote boxes and, these days, coding agents. Each one sits in a pane. Nobody can see how many are running, which ones are stuck and which ones died without opening every pane.
 
-This exporter asks the tmux server what is running and exposes it as Prometheus metrics. Run it next to `node_exporter` on every machine where you use tmux.
+This exporter asks the tmux server what is running and exposes it as Prometheus metrics.
 
 It drives tmux through the `tmux` binary. No tmux plugin and no tmux config changes are needed. It only reads. It never sends keys or changes your sessions.
 
@@ -166,11 +163,3 @@ Flags:
       --log.format=logfmt        Output format of log messages. One of: [logfmt,
                                  json]
 ```
-
-## Roadmap
-
-1. **Process collector on macOS and the BSDs.** Linux is done.
-2. **Output collector.** Bytes written per pane through tmux control mode. The best "is it alive" signal.
-3. **Agent state, opt in, off by default.** Detects "waiting for input" from the last lines of a pane. Reads terminal content, so it stays off unless enabled.
-4. **Multi socket.** Scrape every tmux server on the host when running as root.
-5. Grafana dashboard and alert rules.
