@@ -2,7 +2,11 @@
 
 This table lists each metric, its labels, the subsystem it belongs to, its description and how to disable it.
 
+The screenshots come from the Grafana dashboard in [deploy/grafana/dashboard-v1.json](../deploy/grafana/dashboard-v1.json).
+
 ### General
+
+![general](https://raw.githubusercontent.com/AthennaMind/assets/main/tmux-exporter/general.png)
 
 | Metric Name | Type | Labels | Subsystem | Description | Disable Flag |
 | --- | --- | --- | --- | --- | --- |
@@ -15,6 +19,8 @@ tmux_exporter_collector_success | Gauge | collector | n/a | Did the collector su
 tmux_exporter_collector_duration_seconds | Gauge | collector | n/a | Duration of the collector on the last scrape in seconds | n/a |
 
 ### Sessions
+
+![sessions](https://raw.githubusercontent.com/AthennaMind/assets/main/tmux-exporter/sessions.png)
 
 The `session` label is the session name. tmux keeps names unique per server. Renaming a session starts a new series. `tmux_session_attached` counts control mode clients too, the same way tmux does.
 
@@ -40,6 +46,8 @@ Example alerts:
 
 ### Windows
 
+![windows](https://raw.githubusercontent.com/AthennaMind/assets/main/tmux-exporter/windows.png)
+
 Labels are `session` (name) and `window` (index). The window name changes with `automatic-rename`, so it only appears in `tmux_window_info`. A window linked into several sessions has one series per session.
 
 | Metric Name | Type | Labels | Subsystem | Description | Disable Flag |
@@ -51,6 +59,8 @@ tmux_window_last_activity_timestamp_seconds | Gauge | session, window | Windows 
 tmux_window_alert | Gauge | session, window, type | Windows | Alert flag by type: bell, silence, activity (1 = set, 0 = clear). tmux clears it when a client views the window | --exporter.disable-windows |
 
 ### Panes
+
+![panes](https://raw.githubusercontent.com/AthennaMind/assets/main/tmux-exporter/panes.png)
 
 Labels are `session` (name), `window` (index) and `pane` (stable id like `%3`). The current command changes all the time, so it only appears in `tmux_pane_info`.
 
@@ -107,6 +117,8 @@ Example queries and alerts:
 
 ### Clients
 
+![clients](https://raw.githubusercontent.com/AthennaMind/assets/main/tmux-exporter/clients.png)
+
 The `client` label is the client name: the tty path for terminals, `client-<pid>` for control mode clients. tmux `client_flags` is left out on purpose. It flips `focused` every time you switch terminal windows.
 
 | Metric Name | Type | Labels | Subsystem | Description | Disable Flag |
@@ -117,6 +129,8 @@ tmux_client_created_timestamp_seconds | Gauge | client | Clients | Time the clie
 tmux_client_last_activity_timestamp_seconds | Gauge | client | Clients | Last input from the client since unix epoch in seconds | --exporter.disable-clients |
 
 ### Processes
+
+![processes](https://raw.githubusercontent.com/AthennaMind/assets/main/tmux-exporter/processes.png)
 
 Opt in with `--exporter.enable-processes`. Linux only for now. It reads every process on the host each scrape. On a desktop with about 800 processes one scan took about 45 ms. `tmux_exporter_collector_duration_seconds{collector="process"}` shows the cost on your host.
 

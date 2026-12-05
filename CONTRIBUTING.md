@@ -49,6 +49,7 @@ curl http://localhost:10064/metrics
 4. Add unit tests with a fake `tmux.Runner`. They need no tmux server.
 5. Cover the new metrics in `integration/collector_test.go`. They run against real tmux.
 6. Document every metric in `docs/metrics.md`.
+7. Show the new metrics in `deploy/grafana/dashboard-v1.json` when they are useful on a dashboard.
 
 ### Integration tests
 

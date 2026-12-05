@@ -10,6 +10,7 @@ Prometheus metrics for your tmux sessions, windows and panes
 ## Table of Contents
 
 - **[About](#about)**
+- **[Grafana Dashboard](#grafana-dashboard)**
 - **[Metrics List](./docs/metrics.md)**
 - **[Contributing](./CONTRIBUTING.md)**
 - **[Usage](#usage)**
@@ -31,6 +32,14 @@ This exporter asks the tmux server what is running and exposes it as Prometheus 
 It drives tmux through the `tmux` binary. No tmux plugin and no tmux config changes are needed. It only reads. It never sends keys or changes your sessions.
 
 The `tmux` Go package in this repository is importable on purpose. Other Go programs can drive tmux with it.
+
+## Grafana Dashboard
+
+![dashboard](https://raw.githubusercontent.com/AthennaMind/assets/main/tmux-exporter/dashboard.png)
+
+Import [deploy/grafana/dashboard-v1.json](./deploy/grafana/dashboard-v1.json) in Grafana under Dashboards > New > Import and pick your Prometheus data source. The Job, Instance and Session variables choose the exporter and the sessions to show.
+
+The CPU, memory and process panels need `--exporter.enable-processes`. The progress bar panels need tmux 3.7 or newer. More screenshots are in the [metrics list](./docs/metrics.md).
 
 ## Usage
 
