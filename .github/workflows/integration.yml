@@ -88,3 +88,19 @@ jobs:
           export TMUX_EXPECTED_VERSION="$TMUX_VERSION"
           "$TMUX_BINARY" -V
           make test-integration GOTESTFLAGS=-v
+
+  # One check name for the branch rules. The job names above change with
+  # every tmux bump. Runs always: a skipped required check counts as passed.
+  result:
+    name: Integration
+    needs: integration
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Check the tmux jobs
+        env:
+          RESULT: ${{ needs.integration.result }}
+        run: |
+          echo "tmux jobs: ${RESULT}"
+          test "${RESULT}" = "success"

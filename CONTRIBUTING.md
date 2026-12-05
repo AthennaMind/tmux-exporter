@@ -101,6 +101,7 @@ gitleaks git --redact --verbose .
 - Every action is pinned to a full commit SHA, with the release in a comment: `uses: actions/checkout@<sha> # v7.0.1`. To bump one, take the commit SHA of the new release tag and update both.
 - Tools the workflows download are pinned too: tmux and gitleaks by version and sha256, golangci-lint and goreleaser by version.
 - `permissions` stay read only. A job that needs a write scope sets it on the job, with a comment that says why.
+- Pull requests to `main` need these checks to pass: `Tests & Linters`, `Build & Publish on Tag`, `Integration`, `Gitleaks` and `Analyze (go)`. CodeQL results must also show no errors and no high or critical security alerts. `Integration` sums up the per tmux jobs, so a tmux bump needs no change to the branch rules. A job renamed in a workflow must be renamed in the branch rules too.
 - Lint workflow changes:
 
 ```bash
