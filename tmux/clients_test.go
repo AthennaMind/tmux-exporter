@@ -9,7 +9,7 @@ import (
 func TestListClients(t *testing.T) {
 	// Real list-clients output from tmux 3.7c: a terminal and a read-only
 	// control mode client.
-	out := "898846\t1796304700\t1796304702\t0\t0\t/dev/pts/0\txterm-256color\tuser\ttmuxde\n" +
+	out := "898846\t1796304700\t1796304702\t0\t0\t/dev/pts/0\txterm-256color\tuser\tother\n" +
 		"900494\t1796304718\t1796304718\t1\t1\tclient-900494\txterm-256color\tuser\twork\n"
 
 	f := &fakeRun{stdout: out}
@@ -22,7 +22,7 @@ func TestListClients(t *testing.T) {
 
 	want := []ClientInfo{
 		{
-			Name: "/dev/pts/0", PID: 898846, Session: "tmuxde", TermName: "xterm-256color", User: "user",
+			Name: "/dev/pts/0", PID: 898846, Session: "other", TermName: "xterm-256color", User: "user",
 			Created: time.Unix(1796304700, 0), LastActivity: time.Unix(1796304702, 0),
 		},
 		{

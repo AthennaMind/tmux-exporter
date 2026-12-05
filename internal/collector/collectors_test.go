@@ -148,7 +148,7 @@ tmux_sessions 0
 func TestCollectClients(t *testing.T) {
 	c := newTestCollector(t, map[string]reply{
 		"display-message": {stdout: serverInfoOut},
-		"list-clients": {stdout: "898846\t1796304700\t1796304702\t0\t0\t/dev/pts/0\txterm-256color\tuser\ttmuxde\n" +
+		"list-clients": {stdout: "898846\t1796304700\t1796304702\t0\t0\t/dev/pts/0\txterm-256color\tuser\tother\n" +
 			"900494\t1796304718\t1796304718\t1\t1\tclient-900494\txterm-256color\tuser\twork\n"},
 	})
 
@@ -158,7 +158,7 @@ func TestCollectClients(t *testing.T) {
 tmux_clients 2
 # HELP tmux_client_info Client session, terminal, user and mode. Value is always 1.
 # TYPE tmux_client_info gauge
-tmux_client_info{client="/dev/pts/0",control_mode="0",read_only="0",session="tmuxde",termname="xterm-256color",user="user"} 1
+tmux_client_info{client="/dev/pts/0",control_mode="0",read_only="0",session="other",termname="xterm-256color",user="user"} 1
 tmux_client_info{client="client-900494",control_mode="1",read_only="1",session="work",termname="xterm-256color",user="user"} 1
 # HELP tmux_client_created_timestamp_seconds Time the client attached since unix epoch in seconds.
 # TYPE tmux_client_created_timestamp_seconds gauge

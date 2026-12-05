@@ -1,8 +1,8 @@
 // Package tmux is a small client that drives a tmux server through the
 // tmux binary. Every call runs one tmux command bounded by a timeout.
 //
-// The package lives outside internal/ on purpose. Other AthennaMind tools,
-// like TmuxDE, can import it.
+// The package lives outside internal/ on purpose, so other programs can
+// import it.
 package tmux
 
 import (

@@ -33,7 +33,7 @@ This exporter asks the tmux server what is running and exposes it as Prometheus 
 
 It drives tmux through the `tmux` binary. No tmux plugin and no tmux config changes are needed. It only reads. It never sends keys or changes your sessions.
 
-The `tmux` Go package in this repository is importable on purpose. [TmuxDE](https://github.com/AthennaMind/tmuxde) can reuse it to serve the same metrics for every host it manages.
+The `tmux` Go package in this repository is importable on purpose. Other Go programs can drive tmux with it.
 
 ## Usage
 
